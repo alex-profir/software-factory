@@ -1,0 +1,14 @@
+{
+  "name": "asf",
+  "description": "Alex's Software Factory: one ticket becomes one reviewed pull request, with Claude Code.",
+  "owner": {
+    "name": "Alex Profir"
+  },
+  "plugins": [
+    {
+      "name": "asf",
+      "source": "./",
+      "description": "Ticket to PR with Claude Code: plans, questions, gates and review, with or without specs, in or out of the repo."
+    }
+  ]
+}

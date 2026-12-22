@@ -1,0 +1,1 @@
+- WHEN the command is `convert --list` THEN it prints the metric units, then the imperial ones, each group from the smallest: `mm`, `cm`, `m`, `km`, `in`, `ft`, `yd`, `mi`.

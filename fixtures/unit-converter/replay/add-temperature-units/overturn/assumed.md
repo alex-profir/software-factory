@@ -1,0 +1,1 @@
+- units are c, f and k in lowercase (the ticket did not say) → overturned (Q3): C, F and K work too, in CONV-007

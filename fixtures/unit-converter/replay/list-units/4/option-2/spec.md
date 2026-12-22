@@ -1,0 +1,1 @@
+- WHEN the command is `convert --list` THEN it prints the units in alphabetical order: `cm`, `ft`, `in`, `km`, `m`, `mi`, `mm`, `yd`.

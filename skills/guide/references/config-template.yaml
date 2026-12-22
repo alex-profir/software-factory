@@ -1,0 +1,162 @@
+# Alex's Software Factory configuration: asf.config.yaml. Commit this file; per-person overrides go in asf.config.local.yaml (gitignored);
+# git.base and the gates (approval, every, final, timeout_min) count only here.
+# In a project kept outside the repo, this is config.yaml in the project's folder in the home, paths is ignored,
+# and tickets.recipe and surface briefs are paths relative to that folder, never files in the repo.
+# Secrets never go in this file: providers use the credentials of their CLI or MCP server.
+version: 1   # config format version; must be 1
+
+# Workspace project (one project over several repos): written by `asf link --new --workspace`, never in a committed config.
+# Every section below is the project's default; a repo's entry may override only tickets, git, gates, review, testing, context and loop.
+# workspace: /path/to/folder-holding-the-repos   # absolute; the folder the master session runs in
+# repos:
+#   web:
+#     path: web-app          # relative to workspace, or absolute
+#     tickets: { provider: github, project: WEB }
+#     gates:
+#       every: ["yarn tsc --noEmit"]
+#       final: ["yarn test"]
+#   api:
+#     path: api
+#     tickets: { provider: github, project: API }
+
+# Folders, relative to the repository root.
+paths:
+  specs: specs   # living specs, one file per area
+  work: work     # one folder per ticket
+
+# Specs on or off.
+specs:
+  enabled: true   # false = no specs; the plan's "## Done means" says what done is
+
+# Where tickets live.
+tickets:
+  provider: jira                     # jira | github | none | custom
+  project: PROJ                      # ticket key prefix; must differ from every spec prefix
+  url: https://example.atlassian.net # tracker base URL
+  recipe: ""                         # path to a recipe file, required when provider is custom
+  transitions: {}                    # optional status map, e.g. start: "In Progress", pr: "In Review"
+
+# How work reaches the git host.
+git:
+  provider: github                   # github | none
+  base: main                         # branch that work branches from and merges into
+  upkeep: pr                         # pr | direct: how changes outside a ticket reach the base branch
+  branch: "{type}/{key}-{slug}"      # branch name; type is feat | fix | chore
+  commit: "{key}: {summary}"         # commit message format
+
+# Checks that must pass before work moves on.
+gates:
+  approval: normal                   # normal (small work skips it) | always
+  every:                             # commands run after every task
+    - "npm run typecheck"
+    - "npm run lint"
+  final:                             # run by asf gate; the verdict
+    - "npm test"
+    - "npm run build"
+  attempts: 3                        # fix attempts per failing gate before the task is parked
+  timeout_min: 30                    # minutes one final command may take before it is stopped and fails; 0 = no limit
+
+# Review loop.
+review:
+  max_rounds: 2                      # review and fix rounds before stopping, at high risk; after the first, one reviewer checks the fixes. Below high: one round
+  small_diff_lines: 100              # below high risk, a diff this small runs no ui or custom reviewer; 0 = off
+  # Model and effort of the reviewers, by the work's risk level. low and medium get the fresh-eyes reviewer,
+  # high gets the adversarial one instead. Models: haiku | sonnet | opus | fable.
+  # Efforts: low | medium | high | xhigh | max.
+  routing:
+    low:                             # small, contained changes
+      model: haiku
+      effort: medium
+    medium:
+      model: sonnet
+      effort: medium
+    high:                            # wide or risky changes
+      model: opus
+      effort: medium
+  # Extra reviewers, added when work is tagged with the surface. Each may set model, effort and
+  # preview (how to start the app to look at it). ui, security and data have built-in briefs;
+  # a surface of your own must set brief (a file with the reviewer's instructions).
+  surfaces:
+    ui:
+      model: sonnet
+      effort: medium
+    security:
+      model: opus
+      effort: medium
+    data:
+      model: opus
+      effort: medium
+    # Your own surface, with a brief and a preview command:
+    # checkout:
+    #   model: sonnet
+    #   effort: medium
+    #   brief: docs/review/checkout.md
+    #   preview: "npm run dev -- --port $ASF_PORT"
+
+# How tests are written.
+testing:
+  tdd: false                         # true = tests first
+  # Rules handed to every session that writes or reviews tests.
+  rules: |
+    The code is the deliverable. Every test has an upkeep cost (CI time, review, breakage on
+    harmless refactors), so a test earns its place only by catching a bug someone could plausibly
+    introduce. Few, sharp tests beat many shallow ones. Test count and coverage percentage are
+    not goals.
+
+    **Whether to write a test**
+
+    - Before writing one, name the specific bug it would catch. If you can't, don't write it.
+    - Worth testing: non-trivial logic (branching, parsing, calculations, state transitions,
+      money/date/permission rules) and its boundary and failure cases.
+    - Bug fix in testable logic: one regression test, and confirm it fails without the fix.
+    - Not worth testing: trivial code (getters, constants, pass-through functions, simple
+      wiring), what the type system already guarantees, framework or library behavior, markup,
+      styling, copy text, config.
+    - Usually 0-3 new tests per change. If you add more than 5, say why in your summary.
+    - TDD is opt-in: follow it only where the project's own instructions ask for it. The rules on
+      how to write tests still apply there.
+
+    **How to write it**
+
+    - Ask: "if the implementation were wrong, would this test fail?" If not, it's worthless.
+    - One behavior per test, named after the behavior. No near-duplicates running the same path
+      with different inputs; cover distinct branches, boundaries and failures instead of
+      repeating the happy path.
+    - Test through the public interface, not internals, so a refactor that keeps behavior doesn't
+      break it.
+    - Assert exact expected values written out independently. No `toBeTruthy`/`toBeDefined`/
+      `>= 0` when the value is known, no expected values recomputed with the code under test, no
+      `if` branches in assertions.
+    - No tests that only check a mock was called with what you passed in, that something is
+      defined, or that it "renders without crashing".
+    - Mock only external boundaries (network, third-party APIs, time, randomness). Never mock the
+      unit under test or your own internal modules; a test that needs many mocks is testing
+      wiring, so drop it.
+    - Extend an existing test or file before creating a new one. No snapshot tests unless asked.
+
+    **Existing tests**
+
+    - When changing code, fix the tests it breaks; add new ones only for new non-trivial
+      behavior.
+    - Never weaken, skip or delete a test to make it pass. If a test is wrong, say so and why.
+    - If you notice redundant tests near your change, mention them; don't delete them unasked.
+
+# Context budget, as a share of the model window.
+context:
+  budget_pct: 50                     # soft budget: the session is told to wrap up
+  hard_pct: 60                       # hard ceiling: an unattended session may be ended here
+  window_tokens: 1000000             # model window size in tokens (Opus and Sonnet: 1M)
+
+# Unattended runs (asf:dispatch).
+loop:
+  model: ""                          # model of the sessions that build: haiku | sonnet | opus | fable; empty = opus
+  effort: ""                         # their effort: low | medium | high | xhigh | max; empty = Claude Code's default
+  review:                            # a session that starts with the plan at review or ready, below high risk
+    model: sonnet                    # its model; empty = loop.model
+    effort: ""                       # its effort; empty = loop.effort
+  max_sessions: 12                   # sessions per ticket before giving up
+  permission_mode: auto              # permission mode passed to claude
+  max_usd_per_session: 0             # 0 = no cap
+  max_usd_per_run: 0                 # 0 = no cap
+  stop_at: ""                        # local time to stop, e.g. "07:00"; empty = never
+  worktrees: "../worktrees/{repo}"   # where run worktrees are created: one shared worktrees folder beside the repos

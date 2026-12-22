@@ -1,0 +1,19 @@
+version: 1
+
+specs:
+  enabled: true
+
+tickets:
+  provider: none
+
+git:
+  provider: github
+  base: main
+
+gates:
+  final:
+    - "node --test"
+
+context:
+  window_tokens: 60000
+  hard_pct: 60

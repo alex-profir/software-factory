@@ -1,0 +1,2088 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Alex's Software Factory</title>
+<!-- fonts -->
+<style>
+  /* The CV site's design system: light is its /cv page,
+     dark is its OS shell. One meaning per color: red needs you, amber could use you or changes requested, green passed,
+     blue working. Nothing moves: no animation or transition anywhere. */
+  :root {
+    --bg: #f4f4ef; --bg-secondary: #ffffff; --bg-tertiary: #eaeae3;
+    --text-primary: #121212; --text-secondary: #55554f; --text-tertiary: #66665f;
+    --border: #d6d6ce; --rule-strong: #121212; --control: #737482;
+    --error: #b4173a; --error-tint: #faedee; --error-chip: #f7dde1;
+    --warning: #855000; --warning-tint: #f8f0e0; --warning-chip: #f4e6c6;
+    --success: #0b6656; --success-chip: #d5ede7;
+    --accent: #3730a3; --accent-chip: #e4e3f6; --on-accent: #ffffff;
+    --shade: rgba(244, 244, 239, 0.6);
+    --title-bar: #eaeae3; --lift: none; --drawer-shadow: 0 30px 90px rgba(0, 0, 0, .25);
+
+    --display: "Space Grotesk", system-ui, sans-serif;
+    --body: "Schibsted Grotesk", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --radius-small: 6px; --radius: 8px; --radius-panel: 12px; --radius-pill: 999px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0d12; --bg-secondary: #1b1c24; --bg-tertiary: #262732;
+      --text-primary: #ececf2; --text-secondary: #a3a3b0; --text-tertiary: #9293a2;
+      --border: #ffffff1a; --rule-strong: #ffffff33; --control: #737482;
+      --error: #fda4af; --error-tint: #fda4af14; --error-chip: #fda4af29;
+      --warning: #fcd34d; --warning-tint: #fcd34d14; --warning-chip: #fcd34d29;
+      --success: #5eead4; --success-chip: #5eead424;
+      --accent: #a5b4fc; --accent-chip: #818cf840; --on-accent: #0c0d12;
+      --shade: rgba(0, 0, 0, 0.55);
+      --title-bar: #20212a; --lift: 0 14px 40px #00000073; --drawer-shadow: 0 30px 90px #000000a6;
+    }
+    /* the OS shell's wallpaper: two soft glows over a dot grid, fixed behind the page */
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(900px circle at 0 -200px, #818cf861, transparent 70%),
+        radial-gradient(900px circle at 100% 100%, #2dd4bf33, transparent 70%),
+        radial-gradient(circle, #ffffff0d 1px, transparent 1.5px) 0 0 / 22px 22px;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: auto; background: var(--bg); }
+  body { margin: 0; padding: 20px 24px 48px; color: var(--text-primary); font: 400 14px/1.5 var(--body);
+         -webkit-font-smoothing: antialiased; }
+  body.locked { overflow: hidden; }
+  .mono, code, pre { font-family: var(--mono); }
+  .muted { color: var(--text-secondary); }
+  .faint { color: var(--text-tertiary); }
+  h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; }
+  a { color: var(--text-primary); text-decoration: underline; text-decoration-color: var(--accent);
+      text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+
+  /* ------------------------------------------------ form controls: drawn by the page, in the page's variables
+     color-scheme lets the parts the browser still draws itself (an open select's list, a scrollbar) follow the theme. */
+  :root { color-scheme: light dark; accent-color: var(--accent); }
+  /* scrollbars of the page, the board, the drawer, tables and code blocks: a thin thumb in the control color on no track */
+  * { scrollbar-width: thin; }
+  :root { scrollbar-color: var(--control) transparent; }
+  input[type="text"], input[type="number"] {
+    appearance: none; min-height: 24px; font: 400 13px/1.5 var(--body); color: var(--text-primary); background-color: var(--bg-secondary);
+    border: 1px solid var(--control); border-radius: var(--radius-small); padding: 3px 8px; max-width: 100%; }
+  input[type="text"]:hover:not(:disabled), input[type="number"]:hover:not(:disabled) { border-color: var(--accent); }
+  input[type="text"]:focus-visible, input[type="number"]:focus-visible { border-color: var(--accent); outline-offset: 0; }
+  input:disabled { background-color: var(--bg-tertiary); border-style: dashed; color: var(--text-secondary); cursor: default; }
+  ::placeholder { color: var(--text-tertiary); opacity: 1; }
+  /* a select: the box and the chevron are the page's (two triangles in the text color, so they follow the theme);
+     the list that opens is the browser's own, in the theme through color-scheme and the option colors below */
+  select {
+    appearance: none; min-height: 24px; max-width: 100%; margin-left: 4px; font: 400 13px/1.5 var(--body); color: var(--text-primary);
+    background-color: var(--bg-secondary); border: 1px solid var(--control); border-radius: var(--radius-small); padding: 3px 28px 3px 8px;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+    cursor: pointer; text-overflow: ellipsis; }
+  select:hover:not(:disabled) { border-color: var(--accent); }
+  select:focus-visible { border-color: var(--accent); outline-offset: 0; }
+  select:disabled { background-color: var(--bg-tertiary); border-style: dashed; color: var(--text-secondary); cursor: default; }
+  /* a checkbox: a 16px box with the control border; checked, the accent fill and a check mark drawn in --on-accent.
+     The plan pane's are always disabled, since they only show state: they keep full contrast, not the faded look. */
+  input[type="checkbox"] {
+    appearance: none; position: relative; display: inline-block; flex: none; width: 16px; height: 16px; margin: 0; padding: 0;
+    border: 1px solid var(--control); border-radius: 4px; background-color: var(--bg-secondary); }
+  input[type="checkbox"]:checked { background-color: var(--accent); border-color: var(--accent); }
+  input[type="checkbox"]:checked::after {
+    content: ""; position: absolute; left: 4px; top: 0; width: 4px; height: 9px;
+    border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  input[type="checkbox"]:disabled { border-style: solid; background-color: var(--bg-secondary); cursor: default; }
+  input[type="checkbox"]:checked:disabled { background-color: var(--accent); }
+
+  /* ------------------------------------------------ header */
+  header { border-bottom: 1px solid var(--rule-strong); margin-bottom: 16px; }
+  .eyebrow { font: 500 12px/1.5 var(--mono); letter-spacing: 0.7px; text-transform: uppercase; color: var(--accent);
+             margin-bottom: 4px; }
+  .headline { font: 600 26px/1.25 var(--display); letter-spacing: -0.5px; margin: 0 0 6px; text-wrap: balance; }
+  .headline .you { color: var(--error); }
+  .sub { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .line { font-size: 13px; margin: 4px 0; padding: 4px 10px; border: 1px solid transparent; border-radius: var(--radius-small);
+          display: inline-block; }
+  .line.amber { color: var(--warning); background: var(--warning-chip); }
+  .line.host { color: var(--text-secondary); background: var(--bg-tertiary); }
+  .lines { margin-bottom: 8px; display: flex; flex-direction: column; align-items: flex-start; }
+
+  /* ------------------------------------------------ board: one numbered section per column, in pipeline order */
+  .scroller { overflow-x: auto; }
+  .wrap { display: grid; grid-template-columns: 1.25fr 16px 1fr 1fr 1fr 1fr 0.8fr; align-items: start; min-width: 1080px;
+          counter-reset: column; padding-top: 2px; }
+  @media (max-width: 1140px) {  /* too narrow for six columns side by side: they wrap, Needs you still first */
+    .wrap { min-width: 0; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); row-gap: 20px;
+            column-gap: 4px; }
+    .wrap > .gap { display: none; }
+  }
+  .col { padding: 0 6px; min-width: 0; }
+  .col h2 { margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--rule-strong); font-size: 16px; line-height: 1.25;
+            letter-spacing: -0.2px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+  .col h2::before { counter-increment: column; content: counter(column, decimal-leading-zero); flex-basis: 100%;
+                    font: 500 12px/1.5 var(--mono); letter-spacing: 0; color: var(--accent); }
+  .col h2 > span { margin-left: auto; font: 400 12px/1.5 var(--mono); }
+  .col.you { background: var(--error-tint); border-radius: 0 0 var(--radius-panel) var(--radius-panel); padding: 0 10px 2px; }
+  .col.you h2 { color: var(--error); border-top: 2px solid var(--error); padding-top: 9px; }
+  .col.you h2::before { color: var(--error); }
+  .k { display: block; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px;
+       background: var(--bg-secondary); box-shadow: var(--lift); position: relative; padding: 10px 11px; cursor: pointer; }
+  .k:hover { border-color: var(--control); }
+  .k.you { border: 2px solid var(--error); }
+  .k .after:empty { display: none; }
+  .key { font: 400 11.5px/1.5 var(--mono); color: var(--text-secondary); overflow-wrap: anywhere; }
+  .k .t { margin: 3px 0 6px; font: 600 14px/1.3 var(--display); overflow-wrap: anywhere; }
+  .say { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+  .say.red { color: var(--error); }
+  .say.muted { color: var(--text-secondary); }
+  .do { font: 400 11.5px/1.5 var(--mono); padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius-small);
+        background: var(--bg-tertiary); color: var(--text-primary); display: inline-block; user-select: all; margin: 0 6px 0 0;
+        max-width: 100%; overflow-wrap: anywhere; }
+  .after .do, .after a { margin-top: 8px; }
+  .after a { font: 400 12px/1.5 var(--mono); display: inline-block; }
+  .bar { height: 6px; background: var(--bg-tertiary); border-radius: var(--radius-pill); overflow: hidden; margin: 8px 0 4px; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
+  .foot { font: 400 11px/1.5 var(--mono); color: var(--text-tertiary); margin-top: 4px; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+  .c { font: 400 11px/1.5 var(--mono); padding: 0 6px; border-radius: var(--radius-small); border: 1px dashed var(--control);
+       color: var(--text-secondary); display: inline-block; }
+  .c.g { border: 1px solid transparent; color: var(--success); background: var(--success-chip); }
+  .c.r { border: 1px solid transparent; color: var(--error); background: var(--error-chip); }
+  .c.a { border: 1px solid transparent; color: var(--warning); background: var(--warning-chip); }
+  .c.b { border: 1px solid transparent; color: var(--accent); background: var(--accent-chip); }
+  .new { position: absolute; top: -8px; right: -6px; font: 500 11px/1.4 var(--mono); letter-spacing: .05em;
+         background: var(--accent); color: var(--on-accent); padding: 0 7px; border-radius: var(--radius-pill); z-index: 1; }
+  .done-line { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border);
+               font-size: 13px; line-height: 1.45; padding: 7px 2px; cursor: pointer; position: relative;
+               color: var(--text-secondary); overflow-wrap: anywhere; }
+  .done-line:hover { color: var(--text-primary); }
+  .done-line .mono { font-size: 11.5px; }
+  .done-line .c { margin-left: 4px; }
+  .empty { font: 400 12px/1.5 var(--mono); color: var(--text-tertiary); padding: 2px; }
+  .linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 12px;
+             text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; }
+
+  /* ------------------------------------------------ project filter, views, cards' origin */
+  .bar-top { display: flex; gap: 8px 20px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .bar-top > label { padding-bottom: 6px; font-size: 13px; }
+  .views { display: flex; gap: 4px; margin-bottom: -1px; }
+  .view { padding: 7px 12px 8px; font: 500 12px/1.5 var(--mono); letter-spacing: 0.7px; text-transform: uppercase;
+          color: var(--text-secondary); border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; }
+  .view:hover { color: var(--text-primary); }
+  .view[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
+  option { background: var(--bg-secondary); color: var(--text-primary); }
+  .where { font: 400 11px/1.5 var(--mono); color: var(--text-tertiary); margin-bottom: 1px; overflow-wrap: anywhere; }
+  .where:empty { display: none; }
+
+  /* ------------------------------------------------ buttons */
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  .btn { min-height: 24px; font-size: 13px; font-weight: 500; line-height: 1.5; padding: 4px 14px; border: 1px solid var(--control);
+         border-radius: var(--radius-small); background: var(--bg-secondary); }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:active:not(:disabled) { background: var(--bg-tertiary); }
+  .btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-family: var(--display); font-weight: 600; }
+  .btn.main:hover:not(:disabled) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .btn.main:active:not(:disabled) { background: var(--accent); }
+  /* disabled: told apart by a dashed border and a flat surface, with the text still readable, not by fading */
+  .btn:disabled, .btn.main:disabled { background: var(--bg-tertiary); border: 1px dashed var(--control); color: var(--text-secondary);
+                                      text-decoration: none; }
+
+  /* ------------------------------------------------ settings: definition rows */
+  .settings { margin-top: 4px; max-width: 920px; }
+  .st-group { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-panel);
+              box-shadow: var(--lift); padding: 4px 20px; margin-bottom: 16px; }
+  .st-group h2 { margin: 12px 0 8px; font-size: 17px; }
+  .st-row { display: grid; grid-template-columns: 180px repeat(2, minmax(0, 1fr)); gap: 8px 20px; padding: 10px 0;
+            border-top: 1px solid var(--border); align-items: start; }
+  @media (max-width: 640px) { .st-row { grid-template-columns: minmax(0, 1fr); } }
+  .st-name { padding-top: 5px; font: 400 12px/1.5 var(--mono); color: var(--text-secondary); overflow-wrap: anywhere; }
+  .st-field label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .st-field label .muted { min-width: 100px; font-size: 13px; }
+  .settings input { font-family: var(--mono); width: 110px; }
+  .settings select { font-family: var(--mono); min-width: 110px; }
+  .st-note { font-size: 12px; color: var(--text-tertiary); margin-top: 4px; }
+  .st-note.mine { color: var(--accent); }
+  .st-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+  .st-foot .mono { font-size: 12px; overflow-wrap: anywhere; }
+  .st-err { flex-basis: 100%; color: var(--error); font-size: 13px; white-space: pre-line; }
+
+  /* ------------------------------------------------ specs */
+  .specs { margin-top: 4px; }
+  .sp-q { border: 2px solid var(--warning); background: var(--warning-tint); border-radius: var(--radius-panel);
+          padding: 10px 16px; margin: 8px 0 16px; }
+  .sp-q h2 { margin: 0 0 6px; font-size: 16px; color: var(--warning); }
+  .sp-q ul { margin: 6px 0; padding-left: 20px; }
+  .sp-body { display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .sp-body { grid-template-columns: minmax(0, 1fr); } }
+  .sp-areas { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--rule-strong); padding-top: 8px; }
+  .sp-area { text-align: left; background: none; border: 1px solid transparent; border-radius: var(--radius-small); padding: 6px 10px;
+             cursor: pointer; color: var(--text-primary); font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+  .sp-area .faint { font: 400 12px/1.7 var(--mono); }
+  .sp-area[aria-current="true"] { background: var(--bg-secondary); border-color: var(--border); border-left: 2px solid var(--accent);
+                                  font-weight: 600; }
+  .sp-doc { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-panel);
+            box-shadow: var(--lift); padding: 8px 24px 24px; min-width: 0; }
+  .reqkeys { font: 400 11.5px/1.5 var(--mono); margin-left: 8px; letter-spacing: 0; }
+  .reqkeys .keylink { background: none; border: 1px solid var(--control); border-radius: var(--radius-small); padding: 0 6px; min-height: 24px;
+                      margin-right: 4px; color: var(--accent); cursor: pointer; font: inherit; }
+  .reqkeys .nokey { border: 1px dashed var(--control); border-radius: var(--radius-small); padding: 0 6px; margin-right: 4px;
+                    color: var(--text-tertiary); }
+  .req { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 12px; }
+  .req:first-child { border-top: 0; margin-top: 0; }
+  .req .miss { color: var(--warning); font-family: var(--mono); margin: 4px 0; }
+  .req .meta { font-size: 12px; color: var(--text-tertiary); margin: 4px 0 0; }
+  .req .meta .c { margin-left: 4px; }
+
+  /* ------------------------------------------------ drawer: a window of the shell */
+  #backdrop { position: fixed; inset: 0; background: var(--shade); z-index: 10; }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(820px, 94vw); z-index: 11; display: flex; flex-direction: column;
+            background: var(--bg-secondary); border-left: 1px solid var(--rule-strong); box-shadow: var(--drawer-shadow);
+            border-radius: var(--radius-panel) 0 0 var(--radius-panel); overflow: hidden; }
+  #backdrop[hidden], #drawer[hidden] { display: none; }
+  #d-close { position: absolute; top: 9px; right: 12px; z-index: 3; background: var(--bg-secondary); border: 1px solid var(--control);
+             border-radius: var(--radius-small); padding: 1px 10px; min-height: 24px; cursor: pointer; color: var(--text-secondary);
+             font: 400 12px/1.6 var(--mono); }
+  #d-close:hover { color: var(--text-primary); border-color: var(--accent); }
+  #d-body { overflow-y: auto; padding: 0 22px 48px; flex: 1; scroll-padding-top: 72px; }  /* nothing lands under the title bar */
+  .d-key { font: 400 12px/1.5 var(--mono); color: var(--text-secondary); padding-right: 80px; overflow-wrap: anywhere; }
+  #d-body > .d-key { position: sticky; top: 0; z-index: 2; margin: 0 -22px 14px; padding: 12px 96px 12px 22px; min-height: 45px;
+                     background: var(--title-bar); border-bottom: 1px solid var(--border); }
+  #d-title { margin: 0 0 6px; font-size: 22px; line-height: 1.25; letter-spacing: -0.2px; overflow-wrap: anywhere; }
+  .links { display: flex; gap: 6px 16px; flex-wrap: wrap; font: 400 12px/1.6 var(--mono); margin-bottom: 14px;
+           overflow-wrap: anywhere; }
+  .now { border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 12px 14px; margin-bottom: 14px;
+         background: var(--bg); }
+  .now.you { border: 2px solid var(--error); background: var(--error-tint); }
+  .now .lbl, .act .lbl { font: 500 11px/1.5 var(--mono); letter-spacing: 0.7px; text-transform: uppercase;
+                         color: var(--text-secondary); margin-bottom: 4px; }
+  .now.you .lbl { color: var(--error); }
+  .now.live .lbl, .act .lbl { color: var(--accent); }
+  .now p { margin: 0 0 8px; line-height: 1.45; }
+  .now p:last-child { margin-bottom: 0; }
+  .now .could { margin-top: 8px; }
+  .act { border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 10px 14px; margin-bottom: 14px; background: var(--bg); }
+  .act pre { margin: 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { padding: 7px 11px 8px; font: 500 12px/1.5 var(--mono); color: var(--text-secondary); border: 0;
+         border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; cursor: pointer; }
+  .tab:hover { color: var(--text-primary); }
+  .tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .g { background: var(--success); } .a { background: var(--warning); } .r { background: var(--error); }
+  .b { background: var(--accent); } .n { background: var(--text-tertiary); }
+
+  /* the timeline, as on the CV: a thin line with a ringed dot per event, centred on it */
+  .ev { display: grid; grid-template-columns: 46px 14px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px 0;
+        position: relative; }
+  .ev::before { content: ""; position: absolute; left: 60.5px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+  .ev .t { font: 400 11.5px/1.7 var(--mono); color: var(--text-tertiary); }
+  .ev .m { position: relative; justify-self: center; width: 11px; height: 11px; margin-top: 5px; border-radius: 50%;
+           border: 2px solid var(--text-tertiary); background: var(--bg-secondary); }
+  .ev .m.g { border-color: var(--success); } .ev .m.a { border-color: var(--warning); }
+  .ev .m.r { border-color: var(--error); background: var(--error); } .ev .m.b { border-color: var(--accent); }
+  .ev .txt { line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+  .ev .why { display: block; font: 400 12px/1.5 var(--mono); color: var(--warning); margin-top: 3px; }
+  .needs .ev .why { color: var(--error); }
+  .ev .det { display: block; font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
+  .ev.bad .txt { font-weight: 600; }
+  .ev.bad .why, .ev.bad .det { font-weight: 400; }
+  .ev.routine .txt { color: var(--text-secondary); }
+  .jump { font: 400 11px/1.7 var(--mono); color: var(--accent); white-space: nowrap; padding: 3px 0 2px; min-height: 24px; background: none;
+          border: 0; cursor: pointer; }
+  .jump:hover { text-decoration: underline; }
+  .grp { font: 500 11px/1.5 var(--mono); letter-spacing: 0.7px; text-transform: uppercase; color: var(--text-secondary);
+         margin: 14px 0 4px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px;
+         border-top: 1px solid var(--rule-strong); padding-top: 10px; }
+  .grp:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+  .grp .mono { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text-tertiary); }
+  .fold { display: block; font: 400 12px/1.6 var(--mono); color: var(--text-tertiary); padding: 4px 0 4px 76px; background: none;
+          border: 0; cursor: pointer; text-align: left; }
+  .fold:hover { color: var(--text-primary); }
+
+  /* the file panes */
+  .pane { min-height: 200px; overflow-wrap: anywhere; }
+  .pane h1, .pane h2, .pane h3, .pane h4 { margin: 18px 0 8px; line-height: 1.3; }
+  .pane h1 { font-size: 20px; } .pane h2 { font-size: 17px; } .pane h3, .pane h4 { font-size: 15px; }
+  .pane p { margin: 0 0 10px; }
+  .pane ul, .pane ol { margin: 0 0 10px; padding-left: 22px; }
+  .pane li::marker { color: var(--text-tertiary); }
+  .pane li.task { list-style: none; margin-left: -18px; }
+  .pane li.task input { margin: 0 7px 0 0; vertical-align: -3px; }
+  .pane code { background: var(--bg-tertiary); border-radius: 4px; padding: 0 4px; font-size: .9em; }
+  .pane pre { background: var(--bg-tertiary); border-radius: var(--radius); padding: 10px 12px; overflow-x: auto; font-size: 12px;
+              line-height: 1.55; margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pane pre code { background: none; padding: 0; font-size: inherit; }
+  .pane table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 12px; font-size: 13px; }
+  .pane th, .pane td { border: 1px solid var(--border); padding: 4px 9px; text-align: left; vertical-align: top;
+                       overflow-wrap: normal; }
+  .pane th { font: 500 12px/1.6 var(--mono); background: var(--bg-tertiary); }
+  .pane .target { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .pane .file-sep { font: 500 11px/1.5 var(--mono); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.7px;
+                    margin: 20px 0 8px; border-top: 1px solid var(--rule-strong); padding-top: 10px; }
+  .run-row { padding: 3px 0; }
+  .note { color: var(--text-tertiary); font-size: 13px; }
+
+  /* ------------------------------------------------ answering: one card's open items, above questions.md's text */
+  .aq-off { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; background: var(--bg); }
+  .aq-box { border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 12px 14px; margin-bottom: 14px;
+            background: var(--bg); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .aq-box:focus { outline: none; }
+  .aq-box > * { flex: 1 1 100%; min-width: 0; }
+  .aq-box > .aq-foot { flex: 1 1 auto; }
+  .aq-box > .aq-send { flex: 0 0 auto; margin-left: auto; }
+  .aq-box .aq-off { border: 0; padding: 0; margin: 0; background: none; }
+  .aq-head { font: 600 16px/1.3 var(--display); }
+  .aq-list { display: flex; flex-direction: column; gap: 14px; }
+  .aq-box > .aq-list:not(:last-child) { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+  .aq-t { line-height: 1.45; margin-bottom: 7px; overflow-wrap: anywhere; }
+  .aq-t .id { font: 500 12px/1.5 var(--mono); color: var(--accent); margin-right: 8px; }
+  .aq-t code { background: var(--bg-tertiary); border-radius: 4px; padding: 0 4px; font-size: .9em; }
+  .aq-t .tag { font: 500 11px/1.5 var(--mono); color: var(--warning); background: var(--warning-chip); border-radius: var(--radius-small);
+               padding: 1px 6px; margin-left: 8px; white-space: nowrap; }
+  .aq-from { font-size: 12px; color: var(--text-secondary); margin: -3px 0 6px; }
+  .aq-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill { font-size: 13px; line-height: 1.5; padding: 3px 12px; border: 1px solid var(--control); border-radius: var(--radius-pill);
+          background: var(--bg-secondary); cursor: pointer; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
+  .pill:hover { border-color: var(--accent); }
+  .pill[aria-pressed="true"] { border: 2px solid var(--accent); padding: 2px 11px; background: var(--accent-chip);
+                               color: var(--accent); font-weight: 600; }
+  .pill.own { border-style: dashed; color: var(--text-secondary); }
+  .pill.own[aria-pressed="true"] { color: var(--accent); }
+  .pill .rec { font-size: 11px; margin-left: 5px; color: var(--accent); }
+  .aq-skip { margin-left: auto; background: none; border: 0; padding: 2px 4px; min-height: 24px; font-size: 12px; color: var(--text-tertiary);
+             text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .aq-i.skipped .aq-t, .aq-i.skipped .aq-from, .aq-i.skipped .pill, .aq-i.skipped .aq-own { opacity: .45; }
+  .aq-i.skipped .aq-skip { color: var(--text-secondary); }
+  input.aq-own { display: block; width: 100%; margin-top: 7px; padding: 4px 9px; }
+  .aq-pills .aq-own { flex: 1 1 200px; width: auto; margin-top: 0; }
+  .aq-note { color: var(--warning); font-size: 13px; margin-top: 5px; overflow-wrap: anywhere; }
+  .aq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; color: var(--text-secondary); }
+  .aq-hint { margin-left: auto; color: var(--text-tertiary); }
+  .aq-hint .mono { font-size: 12px; overflow-wrap: anywhere; }
+  .aq-err { color: var(--error); font-size: 13px; text-align: right; }
+  .aq-send { padding: 5px 16px; }
+  .aq-i .sent { color: var(--accent); overflow-wrap: anywhere; }
+  .aq-i .sent.refused { color: var(--warning); }
+  .aq-i .said { margin: 4px 0 7px; padding-left: 10px; border-left: 2px solid var(--border); white-space: pre-wrap;
+                overflow-wrap: anywhere; }
+  .aq-i .acts { display: flex; gap: 6px; }
+
+  /* the project view: a project's cards on the left, the selected card's answers on the right, one Send for all */
+  .btn.ask { font-size: 13px; margin-left: 14px; vertical-align: 4px; letter-spacing: 0; font-family: var(--body); }
+  .answer { margin-top: 4px; }
+  .answer:focus { outline: none; }
+  .an-top { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; font-size: 13px; }
+  .an-body { display: grid; grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .an-body { grid-template-columns: minmax(0, 1fr); } }
+  .an-cards { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--rule-strong); padding-top: 8px; }
+  .an-c { text-align: left; background: none; border: 1px solid transparent; border-radius: var(--radius-small); padding: 7px 10px;
+          cursor: pointer; color: var(--text-primary); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px;
+          align-items: baseline; min-width: 0; }
+  .an-c[aria-current="true"] { background: var(--bg-secondary); border-color: var(--border); border-left: 2px solid var(--accent); }
+  .an-c[aria-current="true"] .an-k { font-weight: 500; color: var(--accent); }
+  .an-k { font: 400 12px/1.6 var(--mono); overflow-wrap: anywhere; }
+  .an-tt { grid-column: 1 / -1; font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden;
+           text-overflow: ellipsis; }
+  .an-n { font: 400 12px/1.6 var(--mono); color: var(--text-secondary); }
+  .an-n.done { color: var(--success); font-weight: 500; }
+  .an-n.warn { color: var(--warning); }
+  .an-c.off { cursor: default; color: var(--text-tertiary); }
+  .an-c.off .an-tt { white-space: normal; color: var(--text-tertiary); }
+  .an-c.off .do { margin-top: 4px; justify-self: start; }
+  .an-else { font-size: 12px; color: var(--text-tertiary); padding: 4px 11px; }
+  .an-else .mono { white-space: nowrap; }
+  .an-else:first-of-type { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .an-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-panel);
+             box-shadow: var(--lift); padding: 14px 18px 18px; min-width: 0; }
+  .an-card .d-key { padding-right: 0; }
+  .an-card h2 { margin: 2px 0 12px; font-size: 18px; letter-spacing: -0.2px; }
+  .an-card .aq-foot { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
+  .an-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+             gap: 8px 16px; margin-top: 16px; padding: 12px 2px; background: var(--bg); border-top: 1px solid var(--rule-strong);
+             font-size: 13px; }
+  .an-foot .aq-err { flex: 1 1 100%; }
+
+  /* ------------------------------------------------ narrow windows */
+  @media (max-width: 640px) {
+    body { padding: 14px 12px 40px; }
+    .headline { font-size: 22px; }
+    .btn.ask { margin-left: 0; margin-top: 6px; }
+    .btn.ask:not([hidden]) { display: table; }
+    .views { flex-wrap: wrap; }
+    #d-body { padding: 0 14px 40px; }
+    #d-body { scroll-padding-top: 44px; }  /* the bar can wrap to any height here, so it scrolls away with the text */
+    #d-body > .d-key { position: static; margin: 0 -14px 12px; padding-left: 14px; }
+    .st-group { padding: 4px 14px; }
+    .sp-doc { padding: 6px 14px 18px; }
+    .ev { grid-template-columns: 40px 14px minmax(0, 1fr); row-gap: 0; }
+    .ev::before { left: 54.5px; }
+    .ev > .jump { grid-column: 3; justify-self: start; white-space: normal; text-align: left; }
+    .ev > span:empty:last-child { display: none; }
+    .fold { padding-left: 70px; }
+    .aq-hint { margin-left: 0; }
+  }
+
+  /* ------------------------------------------------ forced colors: borders and outlines carry the states */
+  @media (forced-colors: active) {
+    .dot, .m, .ev .m, .live-dot, .bar i { forced-color-adjust: none; }
+    .bar { border: 1px solid CanvasText; }
+    .view[aria-selected="true"], .tab[aria-selected="true"] { border-bottom-color: Highlight; }
+    .pill[aria-pressed="true"], .an-c[aria-current="true"], .sp-area[aria-current="true"] { outline: 2px solid Highlight;
+                                                                                           outline-offset: -2px; }
+    .pill:focus-visible, .an-c:focus-visible, .sp-area:focus-visible { outline: 3px dashed Highlight; outline-offset: 2px; }
+    body::before { display: none; }
+    /* the controls go back to the system's own look, so each keeps its border and a visible state */
+    select { appearance: auto; background-image: none; padding-right: 8px; }
+    input[type="checkbox"] { appearance: auto; width: 16px; height: 16px; }
+    input[type="checkbox"]:checked::after { content: none; }
+    input[type="text"], input[type="number"] { border: 1px solid ButtonText; }
+    input:disabled, select:disabled, .btn:disabled { border-color: GrayText; color: GrayText; }
+    * { scrollbar-color: auto; }
+  }
+</style>
+</head>
+<body>
+<noscript>This board needs JavaScript.</noscript>
+<header>
+  <div class="eyebrow">Alex's Software Factory</div>
+  <div class="headline"><span id="headline">Reading the board…</span><button type="button" class="btn main ask" id="ask" data-view="answer" hidden></button></div>
+  <div class="sub mono"><span id="runs"></span><span id="updated"></span></div>
+  <div class="lines" id="lines"></div>
+  <div class="bar-top">
+    <div class="views" role="tablist" aria-label="View">
+      <button type="button" class="view" role="tab" id="view-board" data-view="board" aria-selected="true">Board</button>
+      <button type="button" class="view" role="tab" id="view-specs" data-view="specs" aria-selected="false">Specs</button>
+      <button type="button" class="view" role="tab" id="view-settings" data-view="settings" aria-selected="false">Settings</button>
+    </div>
+    <label class="muted" for="project">Project <select id="project"></select></label>
+  </div>
+</header>
+<main class="scroller" id="board-view"><div class="wrap" id="board"></div></main>
+<main class="specs" id="specs-view" hidden></main>
+<main class="settings" id="settings-view" tabindex="-1" data-f="st-view" hidden></main>
+<main class="answer" id="answer-view" tabindex="-1" data-f="an-view" hidden></main>
+
+<div id="backdrop" hidden></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+  <button type="button" id="d-close" aria-label="Close the drawer (Esc)">Esc ✕</button>
+  <div id="d-body"></div>
+</aside>
+
+<script>
+'use strict';
+(function () {
+  var POLL_MS = 3000;
+  var DAY_MS = 24 * 3600 * 1000;
+  var COLUMNS = [['needs', 'Needs you'], ['approved', 'Approved'], ['building', 'Building'], ['review', 'Review'],
+                 ['ready', 'Ready'], ['done', 'Done']];
+  var LAST_LOOK = 'asf-last-look';  // localStorage: when the page was last hidden or closed
+  var BASELINE = 'asf-baseline';    // sessionStorage: the last look this tab measures NEW against, kept over a reload
+  var SEEN = 'asf-seen-';           // localStorage, per project and key: the card's lastAt when its drawer was opened
+  var PROJECT = 'asf-project';      // localStorage: the project filter ('' = all projects)
+  var ROUND_CHIP = /^r\d+ [·✓]/;    // a review round's chip: the agent's work, not the owner's
+  var END_TEXT = {'ok': 'finished', 'exit': 'exited with an error', 'cut': 'was stopped at the context ceiling',
+                  'usage-limit': 'hit the usage limit', 'api-error': 'hit an API error', 'guard': 'was stopped by a guard'};
+
+  var state = {boardText: null, board: null, updatedAt: 0, error: '', baseline: 0, showAllDone: false, drawer: null,
+               view: 'board', project: '', specs: null, specPick: '', specsTimer: null, questions: null, answer: null,
+               settings: null, settingsEdits: {}, settingsTimer: null};
+
+  // The start token arrives in the address as ?t= and stays there, so a reload works; every request sends it as X-Asf-Token.
+  var TOKEN = new URLSearchParams(window.location.search).get('t') || '';
+  function api(path) { return fetch(path, {cache: 'no-store', headers: {'X-Asf-Token': TOKEN}}); }
+  function post(path, body) {
+    return fetch(path, {method: 'POST', cache: 'no-store', headers: {'X-Asf-Token': TOKEN, 'Content-Type': 'application/json'},
+                        body: JSON.stringify(body || {})});
+  }
+
+  // ------------------------------------------------ small helpers
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+  function isWebUrl(u) { return /^https?:\/\/\S+$/i.test(String(u || '')); }
+  function link(url, text) {
+    return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + '</a>';
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function andList(items) {
+    return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function when(at) { var t = typeof at === 'number' ? at : Date.parse(at || ''); return isNaN(t) ? NaN : t; }
+  function hhmm(at) { var t = when(at); if (isNaN(t)) return ''; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function dayOf(at) { var t = when(at); return isNaN(t) ? '' : new Date(t).toDateString(); }
+  function dayLabel(at) {
+    var t = when(at);
+    return isNaN(t) ? 'Undated' : new Date(t).toLocaleDateString(undefined, {weekday: 'short', day: 'numeric', month: 'short'});
+  }
+  function stamp(at) { return dayLabel(at) + ' ' + hhmm(at); }
+  function money(x) { var n = Number(x); return '$' + (Number.isInteger(n) ? String(n) : n.toFixed(2)); }
+  function cents(x) { return '$' + Number(x).toFixed(2); }
+  function duration(min) {
+    if (min == null || isNaN(min)) return '';
+    min = Math.round(min);
+    return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + pad(min % 60);
+  }
+  function local(store, k, v) {
+    try {  // store is 'localStorage' or 'sessionStorage': even naming one throws where storage is off
+      if (v === undefined) return window[store].getItem(k);
+      window[store].setItem(k, v);
+    } catch (e) { /* storage turned off: NEW just shows less */ }
+    return null;
+  }
+  function chipClass(color) { return {red: 'r', amber: 'a', green: 'g', blue: 'b'}[color] || ''; }
+  function sel(attr, value) { return '[' + attr + '="' + (window.CSS && CSS.escape ? CSS.escape(value) : value) + '"]'; }
+
+  // ------------------------------------------------ last look and NEW
+
+  function startBaseline() {
+    var kept = Number(local('sessionStorage', BASELINE));
+    if (!kept) {
+      kept = when(local('localStorage', LAST_LOOK));
+      if (isNaN(kept)) kept = Date.now();  // a first visit: what changes from now on is new
+      local('sessionStorage', BASELINE, String(kept));
+    }
+    state.baseline = kept;
+  }
+  function lookedNow() { local('localStorage', LAST_LOOK, new Date().toISOString()); }
+  function seenKey(card) { return SEEN + encodeURIComponent(card.project) + '/' + card.key; }
+  function isNew(card) {
+    var t = when(card.lastAt);
+    if (isNaN(t) || t <= state.baseline) return false;
+    var seen = when(local('localStorage', seenKey(card)));
+    return isNaN(seen) || t > seen;
+  }
+  function markSeen(card) {
+    if (card && card.lastAt && local('localStorage', seenKey(card)) !== card.lastAt) {
+      local('localStorage', seenKey(card), card.lastAt);
+      return true;
+    }
+    return false;
+  }
+
+  // ------------------------------------------------ markdown (escapes every piece of file text)
+
+  var INLINE = /`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)|\bhttps?:\/\/[^\s<>"'`]+/gi;
+  var LIST = /^\s*([-*+]|\d+\.)\s+/;
+  var FENCE = /^\s*(```|~~~)/;
+  var HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+  var TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+
+  function inline(s) {
+    var out = '', last = 0, m;
+    INLINE.lastIndex = 0;
+    while ((m = INLINE.exec(s))) {
+      out += esc(s.slice(last, m.index));
+      if (m[1] !== undefined) {
+        out += '<code>' + esc(m[1]) + '</code>';
+      } else if (m[2] !== undefined) {
+        out += isWebUrl(m[3]) ? link(m[3], m[2]) : esc(m[0]);
+      } else {
+        var url = m[0], trail = (url.match(/[.,;:!?)\]]+$/) || [''])[0];
+        url = url.slice(0, url.length - trail.length);
+        out += link(url, url) + esc(trail);
+      }
+      last = INLINE.lastIndex;
+    }
+    return out + esc(s.slice(last));
+  }
+  var REQ_ID = /^([A-Z][A-Z0-9]{1,9}-\d{3,})\b/;
+  function anchorFor(heading) {
+    var q = heading.match(/^(Q\d+)\b/), r = heading.match(REQ_ID);
+    if (q) return 'q-' + q[1];
+    if (r) return 'req-' + r[1];
+    return 'h-' + heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  function cells(line) { return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); }); }
+  function isTable(lines, i) { return /^\s*\|/.test(lines[i]) && i + 1 < lines.length && TABLE_RULE.test(lines[i + 1]); }
+  function startsBlock(lines, i) {
+    var l = lines[i];
+    return FENCE.test(l) || HEADING.test(l) || LIST.test(l) || isTable(lines, i);
+  }
+  function listItem(text) {
+    var box = text.match(/^\[([ xX])\]\s+([\s\S]*)$/);
+    if (box) {
+      return '<li class="task"><input type="checkbox" disabled' + (box[1] === ' ' ? '' : ' checked') + '>' +
+        box[2].split('\n').map(inline).join('<br>') + '</li>';
+    }
+    return '<li>' + text.split('\n').map(inline).join('<br>') + '</li>';
+  }
+  function markdown(text, afterHeading) {
+    // afterHeading(headingText), when given, returns html (already escaped) that goes inside the heading
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n'), out = [], i = 0, m;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) { i++; continue; }
+      if ((m = line.match(FENCE))) {
+        var body = [];
+        for (i++; i < lines.length && lines[i].trim().indexOf(m[1]) !== 0; i++) body.push(lines[i]);
+        i++;
+        out.push('<pre><code>' + esc(body.join('\n')) + '</code></pre>');
+      } else if ((m = line.match(HEADING))) {
+        var level = m[1].length;
+        out.push('<h' + level + ' data-anchor="' + esc(anchorFor(m[2])) + '">' + inline(m[2]) +
+          (afterHeading ? afterHeading(m[2]) : '') + '</h' + level + '>');
+        i++;
+      } else if (isTable(lines, i)) {
+        var head = cells(line), rows = [];
+        for (i += 2; i < lines.length && /^\s*\|/.test(lines[i]); i++) rows.push(cells(lines[i]));
+        out.push('<table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' + rows.map(function (r) {
+            return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody></table>');
+      } else if (LIST.test(line)) {
+        var ordered = /^\s*\d+\./.test(line), items = [], first = parseInt(line.trim(), 10);
+        while (i < lines.length && LIST.test(lines[i]) && /^\s*\d+\./.test(lines[i]) === ordered) {
+          items.push(lines[i].replace(LIST, ''));
+          for (i++; i < lines.length && /^\s{2,}\S/.test(lines[i]) && !LIST.test(lines[i]); i++) {
+            items[items.length - 1] += '\n' + lines[i].trim();
+          }
+        }
+        var tag = ordered ? 'ol' : 'ul';
+        out.push('<' + tag + (ordered && first > 1 ? ' start="' + first + '"' : '') + '>' + items.map(listItem).join('') + '</' + tag + '>');
+      } else {
+        var para = [];
+        while (i < lines.length && lines[i].trim() && !startsBlock(lines, i)) para.push(lines[i++]);
+        out.push('<p>' + para.map(inline).join('<br>') + '</p>');
+      }
+    }
+    return out.join('\n');
+  }
+  function gatesLog(text) {
+    // one <pre> per `$ <command>` block, anchored log-<n> from 1, as gates.log refs count them
+    var out = [], block = [], anchor = 'log-0', n = 0;
+    function flush() {
+      if (block.length) out.push('<pre data-anchor="' + anchor + '">' + esc(block.join('\n')) + '</pre>');
+      block = [];
+    }
+    String(text).replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').forEach(function (line) {
+      if (line.indexOf('$ ') === 0) { flush(); anchor = 'log-' + (++n); }
+      block.push(line);
+    });
+    flush();
+    return '<div data-anchor="log">' + out.join('') + '</div>';
+  }
+  function runLog(text) {
+    var events;
+    try { events = JSON.parse(text); } catch (e) { return '<pre>' + esc(text) + '</pre>'; }
+    if (!Array.isArray(events)) return '<pre>' + esc(text) + '</pre>';
+    return events.map(function (e, i) {
+      var at = '<span class="mono faint">' + esc(stamp(e.at)) + '</span> ';
+      if (e.kind === 'session_start') {  // anchored by its place in the log, as a session's `run#<start>` ref says
+        return '<h3 data-anchor="run-' + i + '">Session ' + esc(e.n) + '</h3><div class="run-row">' + at + 'started</div>';
+      }
+      if (e.kind === 'session_end') {
+        var cost = typeof e.cost_usd === 'number' ? cents(e.cost_usd) : 'cost unknown';
+        var tail = Array.isArray(e.tail) ? e.tail.join('\n') : (e.tail || '');
+        return '<div class="run-row">' + at + 'session ' + esc(e.n) + ' ' + esc(END_TEXT[e.end] || e.end || 'ended') +
+          ' · ' + esc(duration(e.minutes)) + ' · ' + esc(cost) + '</div>' +
+          (tail ? '<div class="note">its last output lines:</div><pre>' + esc(tail) + '</pre>' : '');
+      }
+      if (e.kind === 'wait') return '<div class="run-row">' + at + 'waiting until ' + esc(e.until) + (e.why ? ' (' + esc(e.why) + ')' : '') + '</div>';
+      if (e.kind === 'outcome') return '<div class="run-row">' + at + '<b>run ended: ' + esc(e.result) + '</b>' + (e.detail ? ' · ' + esc(e.detail) : '') + '</div>';
+      return '<div class="run-row">' + at + esc(e.kind) + '</div>';
+    }).join('\n');
+  }
+
+  // ------------------------------------------------ board
+
+  function projectList() { return (state.board && state.board.projects) || []; }
+  function selected() {
+    // the project the filter names; '' for all projects (also when the saved name is no longer on the board)
+    return projectList().some(function (p) { return p.name === state.project; }) ? state.project : '';
+  }
+  function scopeOf(b) {
+    // what the headline, the lines, the runs and the columns show for the filter
+    var name = selected();
+    if (!name) return {cards: b.cards || [], counts: b.counts || {}, specQuestions: b.specQuestions || 0, host: b.host, runs: b.runs || []};
+    var p = projectList().filter(function (x) { return x.name === name; })[0];
+    return {cards: (b.cards || []).filter(function (c) { return c.project === name; }), counts: p.counts || {},
+            specQuestions: p.specQuestions || 0, host: p.host, runs: (b.runs || []).filter(function (r) { return r.project === name; })};
+  }
+  function headline(b, scope) {
+    if (!projectList().length) return esc('no projects yet; add one with asf board add <path>');
+    var c = scope.counts, needs = c.needs || 0, could = c.could || 0, working = c.working || 0, parts = [];
+    parts.push(needs ? '<span class="you">' + (needs === 1 ? '1 thing needs you' : needs + ' things need you') + '</span>' : 'Nothing needs you');
+    if (could) parts.push(plural(could, needs ? 'other thing' : 'thing', needs ? 'other things' : 'things') + ' could use you');
+    if (working) parts.push(working === 1 ? '1 key is working' : working + ' keys are working');
+    var failed = scope.cards.filter(function (k) {
+      return k.failed && isNew(k);
+    }).length;
+    return parts.join(' · ') + '. ' + (failed ? plural(failed, 'new failure', 'new failures') + ' since you last looked.'
+                                             : 'Nothing new failed since you last looked.');
+  }
+  function runLine(runs) {
+    // a run's file data: started, spent, max_usd_per_run, stop_at
+    var alive = runs.filter(function (r) { return r.alive; }), out = [];
+    function d(r) { return r.data || {}; }
+    if (alive.length) {
+      var starts = alive.map(function (r) { return when(d(r).started); }).filter(function (t) { return !isNaN(t); });
+      var spent = alive.reduce(function (s, r) { return s + (Number(d(r).spent) || 0); }, 0);
+      var capped = alive.every(function (r) { return Number(d(r).max_usd_per_run) > 0; });
+      var cap = alive.reduce(function (s, r) { return s + (Number(d(r).max_usd_per_run) || 0); }, 0);
+      var stops = alive.map(function (r) { return d(r).stop_at; }).filter(function (s, i, all) { return s && all.indexOf(s) === i; });
+      var line = (alive.length > 1 ? alive.length + ' runs' : 'run') + (starts.length ? ' since ' + hhmm(Math.min.apply(null, starts)) : '');
+      line += ' · ' + cents(spent) + (capped ? ' of ' + money(cap) : ' spent');
+      if (stops.length) line += ' · ends ' + stops.join(', ');
+      out.push(line);
+    }
+    runs.filter(function (r) { return !r.alive; }).forEach(function (r) {  // listed only while a key still reads run-died
+      var started = d(r).started;
+      out.push(isNaN(when(started)) ? 'a run died' : 'the run started ' + dayLabel(started) + ' at ' + hhmm(started) + ' died');
+    });
+    return out.join(' · ');
+  }
+  function prName(card) {
+    var m = String(card.sentence || '').match(/PR #(\d+)/) || String(card.link).match(/\/pull\/(\d+)/);
+    return m ? 'PR #' + m[1] : 'PR';
+  }
+  function chipsHtml(chips) {
+    return (chips || []).map(function (ch) { return '<span class="c ' + chipClass(ch[0]) + '">' + esc(ch[1]) + '</span>'; }).join('');
+  }
+  function openAttrs(c) { return 'data-project="' + esc(c.project) + '" data-open="' + esc(c.key) + '"'; }
+  function cardSel(project, key) { return sel('data-project', project) + sel('data-open', key); }
+  function cardHtml(c) {
+    var needs = c.column === 'needs', p = c.progress || [0, 0], h = '';
+    // the whole card is one button (role, focus, Enter and Space); its PR link stays a real link inside it
+    h += '<div class="k' + (needs ? ' you' : '') + '" role="button" tabindex="0" ' + openAttrs(c) + '>' +
+      (isNew(c) ? '<span class="new">NEW</span>' : '');
+    h += '<div class="where">' + esc(c.project) + (c.repo ? ' · ' + esc(c.repo) : '') + '</div>';
+    if (c.key || c.live) h += '<div class="key">' + (c.live ? '<span class="live-dot" title="a session is running"></span>' : '') + esc(c.key) + '</div>';
+    if (c.title || c.key) h += '<div class="t">' + esc(c.title || c.key) + '</div>';
+    h += '<div class="say' + (needs ? ' red' : (c.column === 'approved' ? ' muted' : '')) + '">' + inline(c.sentence || '') + '</div>';
+    if (c.column === 'building' && p[1] > 0) {
+      h += '<div class="bar" title="' + p[0] + ' of ' + p[1] + ' tasks done"><i style="width:' + Math.round(100 * p[0] / p[1]) + '%"></i></div>';
+    }
+    if (c.chips && c.chips.length) h += '<div class="chips">' + chipsHtml(c.chips) + '</div>';
+    var foot = [c.costUsd != null ? cents(c.costUsd) : '', duration(c.minutes)].filter(Boolean);
+    if (foot.length) h += '<div class="foot">' + esc(foot.join(' · ')) + '</div>';
+    h += '<div class="after">';
+    if (needs && c.nextStep) h += '<span class="do">' + esc(c.nextStep) + '</span>';
+    if (needs && isWebUrl(c.link)) h += link(c.link, 'open ' + prName(c));
+    return h + '</div></div>';
+  }
+  function doneShown(cards) {
+    // the Done lines listed: the last 7 days, or all of them with "show all"
+    var now = Date.now();
+    var recent = cards.filter(function (c) { var t = when(c.lastAt); return !isNaN(t) && now - t <= 7 * DAY_MS; });
+    return {recent: recent, shown: state.showAllDone ? cards : recent};
+  }
+  function doneHtml(cards) {
+    var lists = doneShown(cards), recent = lists.recent, shown = lists.shown, h = '';
+    shown.forEach(function (c) {
+      h += '<button type="button" class="done-line" ' + openAttrs(c) + '>' + (isNew(c) ? '<span class="new">NEW</span>' : '') +
+        '<span class="mono faint">' + esc(c.project + ' · ' + c.key) + '</span> ' + inline(String(c.sentence || '').replace(/\.$/, '').toLowerCase()) +
+        chipsHtml(c.chips) + '</button>';
+    });
+    if (!shown.length) h += '<div class="empty">' + (cards.length ? 'nothing in the last 7 days' : 'nothing here') + '</div>';
+    if (cards.length > recent.length || state.showAllDone) {
+      h += '<div class="empty" style="margin-top:6px">' + (state.showAllDone ? 'all ' + cards.length + ' · ' : 'last 7 days · ') +
+        '<button type="button" class="linkish" data-showall>' + (state.showAllDone ? 'last 7 days only' : 'show all') + '</button></div>';
+    }
+    return h;
+  }
+  function renderProjects() {
+    // the filter's choices, rebuilt only when they change, so an open list is not closed by the poll
+    var names = projectList().map(function (p) { return p.name; }), box = $('project');
+    var shown = selected(), signature = JSON.stringify([names, shown]);
+    if (box.getAttribute('data-sig') === signature) return;
+    box.setAttribute('data-sig', signature);
+    box.innerHTML = '<option value="">All projects</option>' + names.map(function (n) {
+      return '<option value="' + esc(n) + '"' + (n === shown ? ' selected' : '') + '>' + esc(n) + '</option>';
+    }).join('');
+    box.value = shown;
+  }
+  function renderBoard() {
+    var b = state.board;
+    if (!b) return;
+    renderProjects();
+    var scope = scopeOf(b);
+    $('headline').innerHTML = headline(b, scope);
+    renderAsk();
+    renderStatus();
+    var lines = '';
+    if (scope.specQuestions > 0) {
+      lines += '<div class="line amber">' + esc(plural(scope.specQuestions, 'spec question', 'spec questions')) +
+        ' to settle · <span class="do">asf:answer</span></div>';
+    }
+    if (scope.host === 'unknown') {
+      lines += '<div class="line host">The git host cannot be asked right now (no gh, not signed in, or offline), so PR state is unknown.</div>';
+    } else if (scope.host === 'pending') {
+      lines += '<div class="line muted">Asking the git host for PR state…</div>';
+    }
+    $('lines').innerHTML = lines;
+    var active = document.activeElement, focused = active && active.getAttribute('data-open') !== null && active.getAttribute('data-project') !== null
+      ? [active.getAttribute('data-project'), active.getAttribute('data-open')] : null;
+    var html = COLUMNS.map(function (col) {
+      var cards = scope.cards.filter(function (c) { return c.column === col[0]; });
+      var you = col[0] === 'needs', count = col[0] === 'done' ? doneShown(cards).shown.length : cards.length;
+      var body = col[0] === 'done' ? doneHtml(cards) : (cards.length ? cards.map(cardHtml).join('') : '<div class="empty">nothing here</div>');
+      return '<section class="col' + (you ? ' you' : '') + '" aria-label="' + esc(col[1]) + '"><h2>' + esc(col[1]) +
+        ' <span' + (you ? '' : ' class="faint"') + '>' + count + '</span></h2>' + body + '</section>' + (you ? '<div class="gap"></div>' : '');
+    }).join('');
+    $('board').innerHTML = html;
+    if (focused) { var el = $('board').querySelector(cardSel(focused[0], focused[1])); if (el) el.focus(); }
+  }
+  function renderStatus() {
+    var runs = state.board ? runLine(scopeOf(state.board).runs) : '';
+    $('runs').textContent = runs ? runs + ' · ' : '';
+    var ago = state.updatedAt ? Math.max(0, Math.round((Date.now() - state.updatedAt) / 1000)) + 's ago' : 'not yet';
+    $('updated').textContent = (state.error ? 'cannot reach the board server (' + state.error + ') · ' : '') + 'updated ' + ago;
+  }
+  function questionsSig() {
+    // what the filtered project's questions follow on the board: its cards, but the fields every event of a run moves
+    // (when it last did something, its cost, its minutes), which the questions do not depend on
+    var p = selected();
+    return JSON.stringify([p, p && state.board ? (state.board.cards || []).filter(function (c) { return c.project === p; }).map(function (c) {
+      return [c.key, c.title, c.column, c.sentence, c.chips, c.live];
+    }) : null]);
+  }
+  function renderAll() {
+    // the board changed (or the filter): also what the filtered project has to answer, which follows the board; read
+    // again in the project view on every change, elsewhere only when its cards' columns, chips or sentences move
+    if (state.view === 'answer' && (!state.answer || state.answer.project !== selected())) setView('board');
+    renderBoard();
+    if (state.view === 'specs') renderSpecs();
+    if (state.view === 'settings') renderSettings();
+    var sig = questionsSig(), q = state.questions;
+    if (state.view === 'answer' || sig !== state.questionsSig || !q || q.error) { state.questionsSig = sig; fetchQuestions(); }
+  }
+
+  async function errorOf(r) {
+    // every error the server sends is {"error": "<message>"}
+    try { return (await r.json()).error || r.statusText; } catch (e) { return 'HTTP ' + r.status; }
+  }
+  async function pollBoard() {
+    try {
+      var r = await api('/api/board');
+      if (!r.ok) throw new Error(await errorOf(r));
+      var text = await r.text();
+      state.updatedAt = Date.now();
+      state.error = '';
+      if (text !== state.boardText) {
+        state.board = JSON.parse(text);
+        state.boardText = text;
+        renderAll();
+      } else {
+        renderStatus();
+      }
+    } catch (e) {
+      state.error = String(e && e.message || e);
+      renderStatus();
+    }
+    setTimeout(pollBoard, POLL_MS);
+  }
+
+  // ------------------------------------------------ drawer
+
+  function keyUrl(project, key) { return '/api/key/' + encodeURIComponent(project) + '/' + encodeURIComponent(key); }
+  function fileUrl(project, key, name) {
+    return '/api/file/' + encodeURIComponent(project) + '/' + encodeURIComponent(key) + '/' + encodeURIComponent(name);
+  }
+  function header(text) {
+    // plan.md's (or report.md's) header lines, from line 2 to the first blank line
+    var out = {}, lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    for (var i = 1; i < lines.length && lines[i].trim(); i++) {
+      var m = lines[i].match(/^([a-z_]+):\s*(.*?)\s*$/);
+      if (m) out[m[1]] = m[2];
+    }
+    return out;
+  }
+  function tabsOf(files, card, questions, requirements) {
+    var tabs = [{id: 'timeline', label: 'Timeline', names: []}], gates = null;
+    if ((requirements || []).length) {  // an ID the specs do not have is amber
+      var lost = requirements.some(function (r) { return r.missing; });
+      tabs.push({id: 'requirements', label: 'requirements · ' + requirements.length, state: lost ? 'amber' : '', names: []});
+    }
+    (files || []).forEach(function (f) {
+      var dot = f.state === 'red' && card.column !== 'needs' ? 'amber' : f.state;  // red means needs you, nothing else
+      if (f.name === 'gates.md' || f.name === 'gates.log') {
+        if (!gates) { gates = {id: 'gates', label: 'gates', state: dot, names: []}; tabs.push(gates); }
+        if (f.name === 'gates.md') gates.state = dot;
+        gates.names.push(f.name);
+        return;
+      }
+      var label = f.name, review = f.name.match(/^review-(\d+)\.md$/), p = card.progress || [0, 0];
+      if (review) label = 'review · r' + review[1];
+      else if (f.name === 'run') label = 'run log';
+      else if (f.name === 'plan.md' && p[1]) label = 'plan.md · ' + p[0] + '/' + p[1];
+      else if (f.name === 'questions.md' && openItems(questions)) label = 'questions.md · ' + openItems(questions) + ' open';
+      tabs.push({id: f.name, label: label, state: dot, names: [f.name]});
+    });
+    if (gates) gates.label = 'gates' + (gates.state === 'green' ? ' · pass' : (gates.state === 'red' || gates.state === 'amber') ? ' · fail' : '');
+    return tabs;
+  }
+  function openItems(text) {
+    // the unsettled items of a questions.md: its `## Q<n> · <kind> · open` headings
+    return typeof text === 'string' ? (text.match(/^##\s+Q\d+\s*·\s*\S+\s*·\s*open\s*$/gm) || []).length : 0;
+  }
+  function refTarget(ref, tabs) {
+    // where "›" goes for an event's ref: {tab, anchor, label}, or null when it has no tab to open
+    var parts = String(ref || '').split('#'), file = parts[0], anchor = parts[1] || '', t;
+    function has(id) { return tabs.some(function (x) { return x.id === id; }); }
+    if (file === 'run') t = {tab: 'run', anchor: anchor ? 'run-' + anchor : '', label: 'log'};
+    else if (file === 'gates.log') t = {tab: 'gates', anchor: anchor ? 'log-' + anchor : 'log', label: 'gates.log'};
+    else if (file === 'gates.md') t = {tab: 'gates', anchor: '', label: 'gates'};
+    else if (file === 'questions.md') t = {tab: file, anchor: anchor ? 'q-' + anchor : '', label: anchor || 'questions'};
+    else if (/^review-\d+\.md$/.test(file)) t = {tab: file, anchor: 'h-kept', label: 'findings'};
+    else if (file === 'report.md') t = {tab: file, anchor: '', label: 'report'};
+    return t && has(t.tab) ? t : null;
+  }
+  function failure(e) {
+    var end = e.data && e.data.end;
+    return (e.kind === 'gate' && /failed/i.test(e.text)) || (e.kind === 'session_end' && end && end !== 'ok') ||
+      (e.kind === 'outcome' && /failed|stalled|refused/.test(e.text)) || e.kind === 'blocked' ||
+      (e.kind === 'status' && e.text === 'Parked');
+  }
+  function tone(e, card) {
+    if (failure(e)) return card.column === 'needs' ? 'r' : 'a';
+    if (e.kind === 'review') return /changes requested/.test(e.text) ? 'a' : 'g';
+    if (e.kind === 'asked') return 'a';
+    if (['tick', 'answered', 'merged', 'report'].indexOf(e.kind) >= 0 || (e.kind === 'gate' && /passed/.test(e.text))) return 'g';
+    if (e.kind === 'uncommitted' || e.kind === 'started') return 'b';
+    return 'n';
+  }
+  function neverEnded(session, e, lostMs) {
+    // a session whose end never comes stops at the run's outcome, or at work from outside the runner more than
+    // lostMs (the server's rule, sent with the drawer) after it started; one whose end does come stays open until it; an event without a readable time
+    // closes nothing
+    if (session.ends) return false;
+    if (e.source === 'runner') return e.kind === 'outcome';
+    var t = when(e.at), began = when(session.start.at);
+    return !isNaN(t) && !isNaN(began) && t - began > lostMs;
+  }
+  function startOf(e) {
+    // the session an event belongs to: its session_start's place in the run log (numbers start again each run)
+    return (e.kind === 'session_start' || e.kind === 'session_end') && e.data && e.data.start != null ? String(e.data.start) : null;
+  }
+  function groupsOf(events, lostMs) {
+    // a group per runner session (its start to its end), the other events by day
+    var out = [], day = null, session = null;
+    var ends = {};  // a session's start -> true when its own session_end comes before the next session_start
+    for (var i = 0, open = null; i < events.length; i++) {
+      if (events[i].kind === 'session_start') open = startOf(events[i]);
+      else if (events[i].kind === 'session_end' && open !== null && startOf(events[i]) === open) { ends[open] = true; open = null; }
+    }
+    events.forEach(function (e) {
+      if (e.kind === 'session_start') {
+        session = {type: 'session', n: e.data && e.data.n, id: startOf(e), start: e, end: null, events: [], ends: !!ends[startOf(e)]};
+        out.push(session);
+        day = null;
+        return;
+      }
+      if (session && neverEnded(session, e, lostMs)) session = null;
+      if (session) {
+        session.events.push(e);
+        if (e.kind === 'session_end' && startOf(e) === session.id) { session.end = e; session = null; }
+        return;
+      }
+      if (!day || day.day !== dayOf(e.at)) { day = {type: 'day', day: dayOf(e.at), at: e.at, events: []}; out.push(day); }
+      day.events.push(e);
+    });
+    return out;
+  }
+  function groupHead(g, card, last) {
+    if (g.type === 'day') return '<div class="grp"><span>' + esc(dayLabel(g.at)) + '</span></div>';
+    var right;
+    if (g.end) {
+      var d = g.end.data || {}, cost = typeof d.cost_usd === 'number' ? cents(d.cost_usd) : 'cost unknown';
+      right = hhmm(g.start.at) + ' to ' + hhmm(g.end.at) + ' · ' + duration(d.minutes) + ' · ' + cost;
+    } else {
+      right = last && card.live ? 'since ' + hhmm(g.start.at) + ' · running' : 'from ' + hhmm(g.start.at) + ' · never ended';
+    }
+    return '<div class="grp" data-anchor="session-' + esc(g.id) + '"><span>Session ' + esc(g.n) + '</span><span class="mono">' + esc(right) + '</span></div>';
+  }
+  function foldText(routine) {
+    var ticks = routine.filter(function (e) { return e.kind === 'tick'; })
+      .map(function (e) { return (e.text.match(/^Task (\d+)/) || [])[1]; }).filter(Boolean);
+    var parts = [];
+    if (ticks.length) parts.push((ticks.length === 1 ? 'task ' : 'tasks ') + andList(ticks) + ' ticked');
+    var ended = routine.filter(function (e) { return e.kind === 'session_end'; }).length;
+    if (ended) parts.push(ended === 1 ? 'session finished' : ended + ' sessions finished');
+    var rest = routine.length - ticks.length - ended;
+    if (rest > 0) parts.push(plural(rest, 'other routine step', 'other routine steps'));
+    return parts.join(' · ');
+  }
+  function eventRow(e, card, tabs) {
+    var bad = failure(e), why = '', det = '';
+    if (e.kind === 'session_end' && bad) {
+      var tail = (e.data && e.data.tail) || [];
+      tail = (Array.isArray(tail) ? tail : String(tail).split('\n')).filter(function (l) { return String(l).trim(); });
+      if (tail.length) why = tail[tail.length - 1];
+      det = e.detail;
+    } else if (bad) {
+      why = e.detail;
+    } else {
+      det = e.detail;
+    }
+    var target = refTarget(e.ref, tabs);
+    return '<div class="ev' + (bad ? ' bad' : '') + (e.routine ? ' routine' : '') + '"><span class="t">' + esc(hhmm(e.at)) + '</span>' +
+      '<span class="m ' + tone(e, card) + '"></span><span class="txt">' + esc(e.text) +
+      (why ? '<span class="why">' + esc(why) + '</span>' : '') +
+      (det ? '<span class="det">' + (isWebUrl(det) ? link(det, det) : esc(det)) + '</span>' : '') + '</span>' +
+      (target ? '<button type="button" class="jump" data-f="jump-' + esc(e.at + e.kind) + '" data-tab="' + esc(target.tab) + '" data-anchor-to="' +
+        esc(target.anchor) + '">' + esc(target.label) + ' ›</button>' : '<span></span>') + '</div>';
+  }
+  function timelineHtml(d, tabs) {
+    var card = d.data.card, events = d.data.events || [];
+    if (!events.length) {
+      return card.failed && !(d.data.files || []).length ? '<p class="note">Nothing more to show for this card than its sentence.</p>'
+        : '<p class="note">No events yet: nothing for this key has been committed or run.</p>';
+    }
+    var groups = groupsOf(events, Number(d.data.lost_session_ms));
+    return '<div class="' + (card.column === 'needs' ? 'needs' : '') + '">' + groups.map(function (g, gi) {
+      var id = g.type === 'session' ? 'session-' + g.id : 'day-' + g.day;
+      var routine = g.events.filter(function (e) { return e.routine; }), open = d.expanded[id], folded = false, h = groupHead(g, card, gi === groups.length - 1);
+      g.events.forEach(function (e) {
+        if (e.routine && !folded) {
+          folded = true;
+          h += '<button type="button" class="fold" data-fold="' + esc(id) + '" data-f="fold-' + esc(id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+            (open ? '▾ ' : '▸ ') + esc(foldText(routine)) + '</button>';
+        }
+        if (!e.routine || open) h += eventRow(e, card, tabs);
+      });
+      return h;
+    }).join('') + '</div>';
+  }
+  var READ_FROM = {branch: "the work's branch", base: 'the base branch', home: 'the specs in the home'};
+  function requirementsHtml(d) {
+    // each requirement the plan's `specs:` line names, in full; one the specs lack is said so
+    var card = d.data.card;
+    return (d.data.requirements || []).map(function (r) {
+      if (r.missing) return '<div class="req"><p class="miss">' + esc(r.id + ': not in the specs') + '</p></div>';
+      var meta = 'read from ' + esc(READ_FROM[r.from] || r.from) + (r.isNew
+        ? ' <span class="c b">new in this work</span>'
+        : ' · <button type="button" class="linkish" data-spec-req="' + esc(r.id) + '" data-project="' + esc(card.project) + '">see it in the Specs tab</button>');
+      return '<div class="req">' + markdown(r.text) + '<div class="meta">' + meta + '</div></div>';
+    }).join('') || '<p class="note">This work names no requirements.</p>';
+  }
+  // ------------------------------------------------ answering
+  // One card's open items as one list with pills, shared by the drawer and the project view (cardAnswers). What the
+  // owner picked for a card, kept over redraws and dropped when the view closes:
+  //   choices = {way: 'record'|'apply', picks: {[id]: {pick, text}}}
+  // pick: an option's index (an assumption's "Keep it" is 0), 'own' (Other…, or Change it…, with the words in text),
+  // 'skip', or null (nothing picked yet). An item with no entry has not been seen, and sends nothing.
+
+  var LABEL_MAX = 40;
+  var WAY_TEXT = {apply: 'now, in one session', record: 'with the next session'};
+  var KEEP = [{label: 'Keep it', explanation: 'the assumption stands as written', recommended: true}];
+  function optionsOf(item) { return item.kind === 'assumption' ? KEEP : item.options || []; }
+  function cutLabel(label) { label = String(label); return label.length > LABEL_MAX ? label.slice(0, LABEL_MAX - 1).replace(/\s+$/, '') + '…' : label; }
+  function defaultPick(item) {
+    // the recommended option; for a question with no options, its own words; else nothing
+    var opts = optionsOf(item);
+    for (var i = 0; i < opts.length; i++) if (opts[i].recommended) return i;
+    return opts.length ? null : 'own';
+  }
+  function prePick(items, offer, choices) {
+    // a card's choices once it is seen: the recommended way, and the recommended option of each open item not seen yet
+    choices = choices || {way: offer && offer.recommended === 'apply' ? 'apply' : 'record', picks: {}};
+    (items || []).forEach(function (item) {
+      if (!item.sent && !choices.picks[item.id]) choices.picks[item.id] = {pick: defaultPick(item), text: ''};
+    });
+    return choices;
+  }
+  function answerOfPick(item, p) {
+    // {verdict, text} for what is picked, or null: nothing picked, skipped, or Other with no words
+    if (!p || p.pick === null || p.pick === undefined || p.pick === 'skip') return null;
+    var text = String(p.text || '').trim();
+    if (p.pick === 'own') return text ? {verdict: item.kind === 'assumption' ? 'overturned' : 'answered', text: text} : null;
+    var o = optionsOf(item)[p.pick];
+    if (!o) return null;
+    return item.kind === 'assumption' ? {verdict: 'confirmed', text: ''} : {verdict: 'answered', text: o.label};
+  }
+  function answersOf(key, items, choices) {
+    // the batch route's answers for one card: its open items with something picked, applied the card's way
+    var out = [];
+    (items || []).forEach(function (item) {
+      if (item.sent || (item.offer && item.offer.recommended === 'claude')) return;
+      var a = answerOfPick(item, choices && choices.picks[item.id]);
+      if (a) out.push({key: key, id: item.id, verdict: a.verdict, text: a.text, way: choices.way});
+    });
+    return out;
+  }
+  async function sendAnswers(project, answers) {
+    // POST the answers in one request; the reply is {ok, results: [{key, id, ok, why?}], started}. Throws with the
+    // server's reason when it refuses the request as a whole.
+    var r;
+    try { r = await post('/api/answers/' + encodeURIComponent(project), {answers: answers}); }
+    catch (e) { throw new Error('cannot reach the board server: ' + (e && e.message || e)); }
+    if (!r.ok) throw new Error(await errorOf(r));
+    return r.json();
+  }
+  function sendLabel(n) { return n === 1 ? 'Send 1 answer' : 'Send ' + n + ' answers'; }
+  function sentHtml(key, item, live) {
+    var e = item.sent, f = 'aq-' + key + '-' + item.id + '-';
+    var h = '<div class="sent' + (e.refused ? ' refused' : '') + '">✓ your answer · ' +
+      (e.refused ? 'refused: ' + esc(e.refused) : 'waiting for the run') + '</div>';
+    if (e.text) h += '<div class="said">' + esc(e.text) + '</div>';
+    h += '<div class="acts">';
+    if (e.refused || !live) h += '<button type="button" class="btn" data-aq-act="retry" data-f="' + esc(f + 'retry') + '">Retry</button>';
+    return h + '<button type="button" class="btn" data-aq-act="withdraw" data-f="' + esc(f + 'withdraw') + '">Withdraw</button></div>';
+  }
+  function pillHtml(f, value, on, text, title, rec) {
+    return '<button type="button" class="pill' + (value === 'own' ? ' own' : '') + '" data-aq-pick="' + value + '" data-f="' + esc(f + value) +
+      '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) +
+      (rec ? '<span class="rec" title="recommended">★</span>' : '') + '</button>';
+  }
+  function pickHtml(key, item, p) {
+    var f = 'aq-' + key + '-' + item.id + '-', opts = optionsOf(item), skipped = p.pick === 'skip', h = '<div class="aq-pills">';
+    opts.forEach(function (o, i) {
+      var label = String(o.label), short = cutLabel(label);
+      var title = (short !== label ? label + (o.explanation ? ' — ' : '') : '') + (o.explanation || '');
+      h += pillHtml(f, i, p.pick === i, short, title, o.recommended);
+    });
+    if (opts.length) h += pillHtml(f, 'own', p.pick === 'own', item.kind === 'assumption' ? 'Change it…' : 'Other…', '', false);
+    var hint = item.kind === 'assumption' ? 'what it should be instead' : 'your answer';
+    var box = '<input type="text" class="aq-own" data-aq-text="1" data-f="' + esc(f + 'text') + '" aria-label="' + esc(item.id + ': ' + hint) +
+      '" placeholder="' + esc(hint) + '" value="' + esc(p.text) + '"' + (skipped ? ' disabled' : '') + '>';
+    if (!opts.length) h += box;  // no options: the box is the answer, on the pills' line
+    h += '<button type="button" class="aq-skip" data-aq-skip="1" data-f="' + esc(f + 'skip') + '" aria-pressed="' + (skipped ? 'true' : 'false') + '">' +
+      (skipped ? 'skipped · undo' : 'skip') + '</button></div>';
+    return h + (opts.length && p.pick === 'own' ? box : '');
+  }
+  function cardAnswers(key, items, offer, choices, more) {
+    // One card's items, one line each, and its "Applied" line; no Send (the view adds its own). `more`: {notes: {[id]:
+    // a reason to show on the item}, live: whether a session holds the key (a waiting answer then has no Retry)}.
+    more = more || {};
+    offer = offer || {recommended: 'record', why: '', notes: {}};
+    var notes = more.notes || {}, claude = offer.recommended === 'claude', h = '';
+    if (claude) h += '<div class="aq-off">' + esc(offer.why) + ' · <span class="do">' + esc('asf:answer ' + key) + '</span></div>';
+    if (!(items || []).length) return h;
+    h += '<div class="aq-list">';
+    items.forEach(function (item) {
+      var p = choices && choices.picks[item.id] || {pick: null, text: ''}, open = !item.sent && !claude;
+      h += '<div class="aq-i' + (open && p.pick === 'skip' ? ' skipped' : '') + '" data-key="' + esc(key) + '" data-item="' + esc(item.id) + '">' +
+        '<div class="aq-t"><span class="id">' + esc(item.id) + '</span>' + inline(item.title) +
+        (item.kind === 'assumption' ? '<span class="tag">assumption</span>' : '') + '</div>';
+      if (item.from) h += '<div class="aq-from">from your answer to ' + esc(item.from) + '</div>';
+      if (item.sent) h += sentHtml(key, item, more.live);
+      else if (open) h += pickHtml(key, item, p);
+      if (notes[item.id]) h += '<div class="aq-note" role="alert">' + esc(notes[item.id]) + '</div>';
+      h += '</div>';
+    });
+    h += '</div>';
+    if (claude || !items.some(function (i) { return !i.sent; })) return h;
+    var way = choices && choices.way || 'record', why = offer.why ? 'recommended: ' + offer.why : '';
+    h += '<div class="aq-foot"><label>Applied <select data-aq-way="1" data-key="' + esc(key) + '" data-f="' + esc('aq-' + key + '-way') + '"' +
+      (why ? ' title="' + esc(why) + '"' : '') + '>';
+    ['apply', 'record'].forEach(function (w) {
+      var note = w !== offer.recommended && (offer.notes || {})[w];
+      h += '<option value="' + w + '"' + (way === w ? ' selected' : '') + (note ? ' title="' + esc(note) + '"' : '') + '>' +
+        esc(WAY_TEXT[w]) + (w === offer.recommended ? ' ★' : '') + '</option>';
+    });
+    return h + '</select></label><span class="aq-hint">or: <span class="mono">' + esc('asf:answer ' + key) + '</span></span></div>';
+  }
+
+  function answerHtml(d) {
+    // the drawer's card: its list, and one Send for every item picked
+    var a = d.data.answerable || {ok: false, why: ''}, items = d.data.items || [];
+    var offer = a.ok ? items[0] && items[0].offer : {recommended: 'claude', why: a.why, notes: {}};
+    if (!offer) return '';
+    if (offer.recommended !== 'claude') d.choices = prePick(items, offer, d.choices);
+    var html = cardAnswers(d.key, items, offer, d.choices, {notes: d.errors, live: d.data.card.live});
+    var open = items.filter(function (i) { return !i.sent; }).length;
+    var box = '<div class="aq-box" tabindex="-1" data-f="aq-box">';  // focusable, so focus stays in it when Send is disabled
+    if (offer.recommended === 'claude' || !open) return box + html + '</div>';
+    var n = answersOf(d.key, items, d.choices).length;
+    return box + '<div class="aq-head">' + esc(open + ' to answer') + '</div>' + html +
+      '<button type="button" class="btn main aq-send" data-aq-send="1" data-f="aq-send"' + (n && !d.sending ? '' : ' disabled') + '>' +
+      (d.sending ? 'Sending…' : sendLabel(n)) + '</button>' +
+      (d.sendError ? '<div class="aq-err" role="alert">' + esc(d.sendError) + '</div>' : '') + '</div>';
+  }
+  function cardChoices(key) {
+    // the open view's items and choices for a key, and how to redraw it: the drawer's card, or a card of the project view
+    var d = state.drawer, a = state.answer;
+    if (d && d.data && d.key === key) {
+      return {items: d.data.items || [], choices: d.choices, redraw: renderDrawer,
+              count: function () { updateSend(d); }};
+    }
+    var c = !d && a && state.view === 'answer' ? viewCard(key) : null;
+    if (c && !claudeCard(c) && a.cards[key]) return {items: c.items || [], choices: a.cards[key].choices, redraw: renderAnswer, count: countAnswer};
+    return null;
+  }
+  function updateSend(d) {
+    // the Send button says how many answers it sends, without a redraw (which would move the caret)
+    var b = $('d-body').querySelector('[data-aq-send]');
+    if (!b || !d.data) return;
+    var n = answersOf(d.key, d.data.items || [], d.choices).length;
+    b.disabled = !n || !!d.sending;
+    b.textContent = d.sending ? 'Sending…' : sendLabel(n);
+  }
+  function answerPick(t) {
+    // a pill, or skip, pressed: what the item has picked changes
+    var box = t.closest('[data-item]'), cc = box && cardChoices(box.getAttribute('data-key'));
+    if (!cc || !cc.choices) return;
+    var id = box.getAttribute('data-item'), item = cc.items.filter(function (i) { return i.id === id; })[0];
+    if (!item) return;
+    var p = cc.choices.picks[id] || (cc.choices.picks[id] = {pick: null, text: ''}), own = false;
+    if (t.hasAttribute('data-aq-skip')) {
+      if (p.pick === 'skip') p.pick = p.was !== undefined ? p.was : defaultPick(item);
+      else { p.was = p.pick; p.pick = 'skip'; }
+    } else {
+      var v = t.getAttribute('data-aq-pick');
+      p.pick = v === 'own' ? 'own' : Number(v);
+      own = v === 'own';
+    }
+    cc.redraw();
+    if (own) { var input = box.ownerDocument.querySelector(sel('data-f', t.getAttribute('data-f').replace(/own$/, 'text'))); if (input) input.focus(); }
+  }
+  function answerText(el) {
+    // the Other… box typed in: its words, which pick it
+    var box = el.closest('[data-item]'), cc = box && cardChoices(box.getAttribute('data-key'));
+    if (!cc || !cc.choices) return;
+    var id = box.getAttribute('data-item'), p = cc.choices.picks[id] || (cc.choices.picks[id] = {pick: 'own', text: ''});
+    p.text = el.value;
+    if (p.text.trim() && p.pick !== 'skip') p.pick = 'own';
+    cc.count();
+  }
+  async function sendCard(d) {
+    var answers = answersOf(d.key, d.data && d.data.items || [], d.choices);
+    if (!answers.length || d.sending) return;
+    d.sending = true;
+    d.sendError = '';
+    answers.forEach(function (a) { delete d.errors[a.id]; });
+    renderDrawer();
+    try {
+      var reply = await sendAnswers(d.project, answers);
+      (reply.results || []).forEach(function (r) { if (!r.ok) d.errors[r.id] = 'refused: ' + (r.why || 'no reason given'); });
+    } catch (e) { d.sendError = String(e && e.message || e); }
+    if (state.drawer !== d) return;
+    d.sig = null;
+    await refresh(d);  // the answers taken come back as sent
+    d.sending = false;
+    if (state.drawer === d) renderDrawer();
+  }
+  async function changeAnswer(d, id, what) {
+    // Retry or Withdraw an answer sent earlier; the drawer reads the key again either way
+    try {
+      var r = await post('/api/answer/' + encodeURIComponent(d.project) + '/' + encodeURIComponent(d.key) + '/' + encodeURIComponent(id) + '/' + what, {});
+      if (!r.ok) d.errors[id] = await errorOf(r);
+    } catch (e) { d.errors[id] = 'cannot reach the board server: ' + (e && e.message || e); }
+    if (state.drawer !== d) return;
+    d.sig = null;
+    renderDrawer();
+    refresh(d);
+  }
+
+  function paneHtml(d, tab) {
+    if (tab.id === 'timeline') return timelineHtml(d, d.tabs);
+    if (tab.id === 'requirements') return requirementsHtml(d);
+    var parts = tab.names.map(function (name) {
+      var text = d.files[name];
+      if (text === undefined) return '<p class="note">Reading ' + esc(name) + '…</p>';
+      if (text === null) return '<p class="note">' + esc(name) + ' is not there any more.</p>';
+      if (text === false) return '<p class="note">' + esc(name) + ' could not be read; it is tried again every 3 seconds.</p>';
+      if (name === 'gates.log') return (tab.names.length > 1 ? '<div class="file-sep">gates.log</div>' : '') + gatesLog(text);
+      if (name === 'run') return runLog(text);
+      return markdown(text);
+    });
+    var at = tab.names.indexOf('questions.md');
+    if (at >= 0) parts[at] = answerHtml(d) + parts[at];  // the way to answer, above the questions
+    return parts.join('');
+  }
+  function drawerHtml(d) {
+    if (d.gone) return '<div class="d-key">' + esc(d.project + ' · ' + d.key) + '</div><p class="note">This key is not on the board any more.</p>';
+    if (!d.data) return '<div class="d-key">' + esc(d.project + ' · ' + d.key) + '</div><p class="note">' + esc(d.error || 'Reading…') + '</p>';
+    var card = d.data.card, needs = card.column === 'needs', events = d.data.events || [];
+    var head = header(d.files['plan.md'] || d.files['report.md']);
+    var top = [card.project + (card.repo ? ' · ' + card.repo : '')], risk = head.risk || (d.files['plan.md'] ? 'medium' : '');  // a plan without risk: medium
+    if (card.key) top.push(card.key);
+    if (head.status) top.push(head.status);
+    if (risk) top.push('risk ' + risk);
+    if (head.surfaces) top.push('surfaces ' + head.surfaces);
+    var h = '<div class="d-key">' + esc(top.join(' · ')) + '</div><h1 id="d-title">' + esc(card.title || card.key || card.project) + '</h1>';
+    var links = [];
+    if (isWebUrl(head.ticket)) links.push(link(head.ticket, 'ticket ' + card.key));
+    if (head.branch) links.push('<span class="muted">branch ' + esc(head.branch) + '</span>');
+    if (isWebUrl(card.link)) links.push(link(card.link, prName(card)));
+    else if (card.column !== 'done' && d.data.files.length) links.push('<span class="faint">no PR yet</span>');
+    // a retry after a wait is the same session
+    var sessions = events.filter(function (e) { return e.kind === 'session_start' && !(e.data && e.data.retry); }).length;
+    var spent = [card.costUsd != null ? cents(card.costUsd) : '', duration(card.minutes), sessions ? plural(sessions, 'session', 'sessions') : ''].filter(Boolean);
+    if (spent.length) links.push('<span class="muted">' + esc(spent.join(' · ')) + '</span>');
+    h += '<div class="links">' + links.join('') + '</div>';
+
+    h += '<div class="now' + (needs ? ' you' : card.live ? ' live' : '') + '"><div class="lbl">' + (needs ? 'Needs you' : card.live ? 'Working' : 'Now') + '</div>';
+    h += '<p>' + inline(card.sentence || '') + '</p>';
+    if (card.nextStep) h += '<span class="do">' + esc(card.nextStep) + '</span>';
+    if (needs && isWebUrl(card.link)) h += link(card.link, 'open ' + prName(card));
+    (card.chips || []).forEach(function (ch) {
+      if (ch[0] !== 'amber' || ROUND_CHIP.test(ch[1])) return;
+      var step = !/^idle/.test(ch[1]) ? 'asf:answer ' : card.column === 'approved' ? 'asf:dispatch ' : 'asf:pickup ';
+      step += card.key;
+      h += '<div class="could"><span class="c a">' + esc(ch[1]) + '</span> <span class="do">' + esc(step) + '</span></div>';
+    });
+    h += '</div>';
+    if (card.live) {  // what the key's running session is doing: its activity file's last lines
+      var act = d.data.activity || [];
+      h += '<div class="act"><div class="lbl">Now</div>' + (act.length ? '<pre>' + esc(act.join('\n')) + '</pre>'
+        : '<span class="note">The session has not done anything yet.</span>') + '</div>';
+    }
+
+    var tab = d.tabs.filter(function (t) { return t.id === d.tab; })[0] || d.tabs[0];
+    h += '<div class="tabs" role="tablist">' + d.tabs.map(function (t) {
+      return '<button type="button" class="tab" role="tab" data-tab="' + esc(t.id) + '" data-f="tab-' + esc(t.id) + '" aria-selected="' + (t === tab ? 'true' : 'false') + '">' +
+        (t.state ? '<span class="dot ' + ({green: 'g', amber: 'a', red: 'r', blue: 'b'}[t.state] || 'n') + '"></span>' : '') + esc(t.label) + '</button>';
+    }).join('') + '</div>';
+    return h + '<div class="pane" role="tabpanel">' + paneHtml(d, tab) + '</div>';
+  }
+  function answersSig(d) {
+    // what the drawer's answers box draws: a poll that leaves it the same keeps the box as it is
+    var data = d.data || {};
+    return JSON.stringify([d.tab, data.items, data.answerable, data.card && data.card.live, d.errors, d.sending, d.sendError]);
+  }
+  function renderDrawer(poll) {
+    // poll: redrawn because the key changed (its activity, its timeline), not because the owner did something; the
+    // answers box is then kept as it is (focus, an open Applied list, a word half typed) unless what it draws changed
+    var d = state.drawer, body = $('d-body');
+    if (!d) return;
+    var top = body.scrollTop, on = document.activeElement && body.contains(document.activeElement) ? document.activeElement : null;
+    var focus = on ? on.getAttribute('data-f') : null, caret = on && (on.tagName === 'TEXTAREA' || on.type === 'text') ? [on.selectionStart, on.selectionEnd] : null;
+    var html = drawerHtml(d), sig = answersSig(d);
+    if (!(poll === true && sig === d.aqSig && keepNode(body, html, '.aq-box'))) body.innerHTML = html;
+    d.aqSig = sig;
+    body.scrollTop = top;
+    if (focus && !body.contains(on)) {
+      var f = body.querySelector(sel('data-f', focus));
+      if (f && !f.disabled) { f.focus(); if (caret && f.setSelectionRange) f.setSelectionRange(caret[0], caret[1]); }
+      else if (/^aq-/.test(focus) && body.querySelector('.aq-box')) body.querySelector('.aq-box').focus();  // e.g. Send, disabled while sending
+    }
+    if (d.jump !== null) {
+      var tab = d.tabs && d.tabs.filter(function (t) { return t.id === d.tab; })[0];
+      var loaded = !tab || tab.names.every(function (n) { return d.files[n] !== undefined; });
+      if (loaded) {
+        var el = d.jump && body.querySelector('.pane ' + sel('data-anchor', d.jump));
+        if (el) { el.classList.add('target'); el.scrollIntoView({block: 'start'}); } else body.querySelector('.pane') && body.querySelector('.pane').scrollIntoView({block: 'start'});
+        d.target = d.jump;
+        d.jump = null;
+      }
+    } else if (d.target) {
+      var kept = body.querySelector('.pane ' + sel('data-anchor', d.target));
+      if (kept) kept.classList.add('target');
+    }
+  }
+  async function readFile(d, name) {
+    try {
+      var r = await api(fileUrl(d.project, d.key, name));
+      d.files[name] = r.status === 404 ? null : r.ok ? await r.text() : false;
+    } catch (e) {
+      d.files[name] = false;  // false: it could not be read this time; the next poll tries again
+    }
+  }
+  async function refresh(d) {
+    try {
+      var r = await api(keyUrl(d.project, d.key));
+      if (r.status === 404) { d.gone = true; } else if (!r.ok) { d.error = await errorOf(r); } else {
+        var text = await r.text();
+        d.gone = false;
+        d.error = '';
+        if (text !== d.keyText) { d.keyText = text; d.data = JSON.parse(text); }
+      }
+    } catch (e) { d.error = 'cannot reach the board server: ' + (e && e.message || e); }
+    if (d.data) {
+      var listed = function (name) { return d.data.files.some(function (f) { return f.name === name; }); };
+      d.tabs = tabsOf(d.data.files, d.data.card, d.files['questions.md'], d.data.requirements);
+      if (!d.tabs.some(function (t) { return t.id === d.tab; })) d.tab = 'timeline';
+      var names = d.tabs.filter(function (t) { return t.id === d.tab; })[0].names.slice();
+      if (listed('plan.md')) names.push('plan.md');  // the drawer's header
+      else if (listed('report.md')) names.push('report.md');
+      if (listed('questions.md')) names.push('questions.md');  // its tab's "N open"
+      await Promise.all(names.filter(function (n, i) { return names.indexOf(n) === i; }).map(function (n) { return readFile(d, n); }));
+      d.tabs = tabsOf(d.data.files, d.data.card, d.files['questions.md'], d.data.requirements);
+      if (document.visibilityState === 'visible' && markSeen(d.data.card)) renderBoard();
+    }
+    if (state.drawer !== d) return;
+    var sig = JSON.stringify([d.keyText, d.gone, d.error, d.tab, d.files]);
+    if (sig !== d.sig || d.jump !== null) { d.sig = sig; renderDrawer(true); }
+  }
+  async function pollKey(d) {
+    await refresh(d);
+    if (state.drawer === d) d.timer = setTimeout(function () { pollKey(d); }, POLL_MS);
+  }
+  function cardOf(project, key) {
+    return state.board && (state.board.cards || []).filter(function (c) { return c.project === project && c.key === key; })[0];
+  }
+  function openDrawer(project, key) {
+    if (state.drawer && state.drawer.project === project && state.drawer.key === key) return;
+    closeDrawer(true);
+    var d = {project: project, key: key, keyText: null, data: null, tabs: [], tab: 'timeline', files: {}, expanded: {}, jump: null, target: null,
+             choices: null, sending: false, sendError: '', errors: {}, sig: null, gone: false, error: '', timer: null};
+    state.drawer = d;
+    var card = cardOf(project, key);
+    if (markSeen(card)) renderBoard();
+    $('backdrop').hidden = false;
+    $('drawer').hidden = false;
+    document.body.classList.add('locked');
+    $('d-body').scrollTop = 0;
+    renderDrawer();
+    $('d-close').focus();
+    pollKey(d);
+  }
+  function closeDrawer(quiet) {
+    var d = state.drawer;
+    if (!d) return;
+    clearTimeout(d.timer);
+    state.drawer = null;
+    $('backdrop').hidden = true;
+    $('drawer').hidden = true;
+    $('d-body').innerHTML = '';
+    document.body.classList.remove('locked');
+    if (!quiet) { var el = $('board').querySelector(cardSel(d.project, d.key)); if (el) el.focus(); }
+  }
+  function showTab(id, anchor) {
+    var d = state.drawer;
+    if (!d) return;
+    d.tab = id;
+    d.jump = anchor === undefined ? null : anchor;
+    d.target = null;
+    if (anchor === undefined) $('d-body').scrollTop = 0;
+    d.sig = null;
+    renderDrawer();
+    refresh(d);
+  }
+
+  // ------------------------------------------------ specs
+
+  function specsProject() {
+    // the project the Specs view reads: the filter's, else the picker's, else the first with specs on
+    var list = projectList(), named = selected();
+    if (named) return named;
+    if (state.specPick && list.some(function (p) { return p.name === state.specPick; })) return state.specPick;
+    var first = list.filter(function (p) { return p.specs; })[0] || list[0];
+    return first ? first.name : '';
+  }
+  function specUrl(project, file) { return '/api/spec/' + encodeURIComponent(project) + '/' + encodeURIComponent(file); }
+  function reqKeys(project, req) {
+    // the keys whose plans cite the requirement: a button to the key's drawer when the key has a card, else plain text
+    var keys = (req.keys || []).map(function (k) {
+      return cardOf(project, k) ? '<button type="button" class="keylink" data-project="' + esc(project) + '" data-open="' + esc(k) + '">' + esc(k) + '</button>'
+                                : '<span class="nokey">' + esc(k) + '</span>';
+    });
+    return keys.length ? '<span class="reqkeys">' + keys.join('') + '</span>' : '';
+  }
+  function specsHtml(sp) {
+    var list = projectList(), h = '';
+    if (!list.length) return '<p class="note">' + esc('no projects yet; add one with asf board add <path>') + '</p>';
+    if (!selected()) {  // all projects: pick the one to read
+      h += '<div class="bar-top"><label class="muted" for="spec-project">Specs of <select id="spec-project">' + list.map(function (p) {
+        return '<option value="' + esc(p.name) + '"' + (p.name === sp.project ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+      }).join('') + '</select></label></div>';
+    }
+    var idx = sp.index;
+    if (!idx) return h + '<p class="note">' + esc(sp.error ? 'cannot read the specs: ' + sp.error : 'Reading the specs…') + '</p>';
+    if (idx.error) return h + '<p class="line amber">' + esc(idx.error) + '</p>';
+    if (!idx.enabled) return h + '<p class="note">specs are off for ' + esc(sp.project) + '</p>';
+    var qs = idx.questions || [];
+    if (qs.length) {
+      h += '<section class="sp-q"><h2>' + esc(plural(qs.length, 'open spec question', 'open spec questions')) + '</h2><ul>' + qs.map(function (q) {
+        return '<li><span class="mono">' + esc(q.id) + '</span> ' + esc(q.title) + '</li>';
+      }).join('') + '</ul><div>answer in Claude Code with <span class="do">asf:answer</span></div></section>';
+    }
+    if (idx.base) h += '<div class="note" style="margin-bottom:8px">read from ' + esc(idx.base) + '</div>';
+    var areas = idx.areas || [];
+    if (!areas.length) return h + '<p class="note">This project has no spec files yet.</p>';
+    h += '<div class="sp-body"><nav class="sp-areas" aria-label="Areas">' + areas.map(function (a) {
+      return '<button type="button" class="sp-area" data-area="' + esc(a.file) + '"' + (a.file === sp.area ? ' aria-current="true"' : '') + '>' +
+        '<span>' + esc(a.area) + '</span><span class="faint">' + a.requirements.length + '</span></button>';
+    }).join('') + '</nav><article class="pane sp-doc">';
+    var area = areas.filter(function (a) { return a.file === sp.area; })[0], text = sp.files[sp.area];
+    if (!area || text === undefined) h += '<p class="note">Reading ' + esc(sp.area) + '…</p>';
+    else if (text === null) h += '<p class="note">' + esc(sp.area) + ' is not there any more.</p>';
+    else if (text === false) h += '<p class="note">' + esc(sp.area) + ' could not be read; it is tried again every 3 seconds.</p>';
+    else {
+      var byId = {};
+      area.requirements.forEach(function (r) { byId[r.id] = r; });
+      h += markdown(text, function (heading) {
+        var m = heading.match(REQ_ID);
+        return m && byId[m[1]] ? reqKeys(sp.project, byId[m[1]]) : '';
+      });
+    }
+    return h + '</article></div>';
+  }
+  function renderSpecs() {
+    var box = $('specs-view'), sp = state.specs;
+    if (!sp) { box.innerHTML = specsHtml({project: '', index: null, error: '', area: '', files: {}}); return; }
+    var html = specsHtml(sp);
+    if (html !== sp.html) {
+      sp.html = html;
+      box.innerHTML = html;
+    }
+    var doc = box.querySelector('.sp-doc');
+    if (sp.jump !== null && doc && sp.files[sp.area] !== undefined) {  // coming from a drawer: to the requirement, outlined
+      var el = doc.querySelector(sel('data-anchor', 'req-' + sp.jump));
+      if (el) { el.classList.add('target'); el.scrollIntoView({block: 'start'}); }
+      sp.target = sp.jump;
+      sp.jump = null;
+    } else if (sp.target && doc) {
+      var kept = doc.querySelector(sel('data-anchor', 'req-' + sp.target));
+      if (kept) kept.classList.add('target');
+    }
+  }
+  async function refreshSpecs() {
+    var project = specsProject();
+    if (!project) { state.specs = null; return renderSpecs(); }
+    var sp = state.specs;
+    if (!sp || sp.project !== project) {
+      sp = state.specs = {project: project, indexText: null, index: null, error: '', area: '', files: {}, html: null, jump: null, target: null, wanted: null};
+      renderSpecs();
+    }
+    try {
+      var r = await api('/api/specs/' + encodeURIComponent(project));
+      if (!r.ok) throw new Error(await errorOf(r));
+      var text = await r.text();
+      sp.error = '';
+      if (text !== sp.indexText) { sp.indexText = text; sp.index = JSON.parse(text); }
+    } catch (e) { sp.error = String(e && e.message || e); }
+    if (state.specs !== sp) return;
+    var areas = sp.index && sp.index.enabled && !sp.index.error ? sp.index.areas || [] : [];
+    if (sp.wanted) {  // a requirement to show: the area that has it
+      var has = areas.filter(function (a) { return a.requirements.some(function (q) { return q.id === sp.wanted.id; }); })[0];
+      if (has) { sp.area = has.file; sp.jump = sp.wanted.id; sp.target = null; sp.wanted = null; }
+    }
+    if (!areas.some(function (a) { return a.file === sp.area; })) sp.area = areas[0] ? areas[0].file : '';
+    if (sp.area) {
+      var file = sp.area;
+      try {
+        var f = await api(specUrl(project, file));
+        sp.files[file] = f.status === 404 ? null : f.ok ? await f.text() : false;
+      } catch (e) { sp.files[file] = false; }
+    }
+    if (state.specs === sp) renderSpecs();
+  }
+  async function pollSpecs() {
+    clearTimeout(state.specsTimer);
+    if (state.view !== 'specs') return;
+    await refreshSpecs();
+    if (state.view === 'specs') state.specsTimer = setTimeout(pollSpecs, POLL_MS);
+  }
+  // ------------------------------------------------ settings
+  // state.settings: GET /api/settings/<project> for the project the filter names. state.settingsEdits: what the owner
+  // changed and has not saved, per project (key -> what was picked or typed; null: reset), drawn over what was fetched,
+  // so a refresh never overwrites it. Which settings there are comes from the server; none is named here.
+
+  function settingsUrl(project) { return '/api/settings/' + encodeURIComponent(project); }
+  function editsOf(project) {
+    if (!Object.prototype.hasOwnProperty.call(state.settingsEdits, project)) state.settingsEdits[project] = {};
+    return state.settingsEdits[project];
+  }
+  function fieldOf(st, key) {
+    return ((st && st.data && st.data.fields) || []).filter(function (f) { return f.key === key; })[0];
+  }
+  function valueName(f, value) {
+    var hit = (f.choices || []).filter(function (c) { return c.value === value; })[0];
+    return hit ? hit.label : value === '' ? 'empty' : String(value);
+  }
+  function controlHtml(f, value) {
+    var at = ' data-st="' + esc(f.key) + '" data-f="st-' + esc(f.key) + '" aria-label="' + esc(f.row + (f.label ? ', ' + f.label : '')) + '"';
+    if (f.kind !== 'choice') {
+      return '<input type="text" inputmode="' + (f.kind === 'time' ? 'text' : 'decimal') + '"' + at + ' value="' + esc(value) + '">';
+    }
+    var choices = f.choices.slice();
+    if (!choices.some(function (c) { return c.value === value; })) choices.push({value: value, label: valueName(f, value) + ' (not allowed)'});
+    return '<select' + at + '>' + choices.map(function (c) {
+      return '<option value="' + esc(c.value) + '"' + (c.value === value ? ' selected' : '') + '>' + esc(c.label) + '</option>';
+    }).join('') + '</select>';
+  }
+  function fieldHtml(f, edits) {
+    var edited = Object.prototype.hasOwnProperty.call(edits, f.key), reset = edited && edits[f.key] === null;
+    var h = '<div class="st-field"><label>' + (f.label ? '<span class="muted">' + esc(f.label) + '</span>' : '') +
+      controlHtml(f, reset ? f.team : edited ? edits[f.key] : f.value) + '</label>';
+    if (f.hint) h += '<div class="st-note">' + esc(f.hint) + '</div>';
+    if (reset) {
+      h += '<div class="st-note mine">resets on Save · <button type="button" class="linkish" data-st-undo="' + esc(f.key) + '">Keep mine</button></div>';
+    } else if (f.yours) {
+      h += '<div class="st-note mine">yours · team: ' + esc(valueName(f, f.team)) +
+        ' · <button type="button" class="linkish" data-st-reset="' + esc(f.key) + '">Reset</button></div>';
+    }
+    (f.repos || []).forEach(function (r) { h += '<div class="st-note">' + esc(r.name + ' uses ' + valueName(f, r.value)) + '</div>'; });
+    return h + '</div>';
+  }
+  function settingsHtml(st) {
+    if (!projectList().length) return '<p class="note">' + esc('no projects yet; add one with asf board add <path>') + '</p>';
+    if (!st) return '<p class="note">Pick a project above to see its settings.</p>';
+    var data = st.data;
+    if (!data) return '<p class="note">' + esc(st.error ? 'cannot read the settings: ' + st.error : 'Reading the settings…') + '</p>';
+    if (data.error) return '<p class="line amber">' + esc(data.error) + '</p>';
+    var edits = editsOf(st.project), groups = [];
+    Object.keys(edits).forEach(function (key) {  // a setting that is gone, or already what was picked, is no change
+      var f = fieldOf(st, key);
+      if (!f || (edits[key] !== null && edits[key] === String(f.value))) delete edits[key];
+    });
+    data.fields.forEach(function (f) {
+      var g = groups.filter(function (x) { return x.name === f.group; })[0];
+      if (!g) groups.push(g = {name: f.group, rows: []});
+      var row = g.rows.filter(function (x) { return x.name === f.row; })[0];
+      if (!row) g.rows.push(row = {name: f.row, fields: []});
+      row.fields.push(f);
+    });
+    var h = groups.map(function (g) {
+      return '<section class="st-group" aria-label="' + esc(g.name) + '"><h2>' + esc(g.name) + '</h2>' + g.rows.map(function (row) {
+        return '<div class="st-row"><div class="st-name">' + esc(row.name) + '</div>' +
+          row.fields.map(function (f) { return fieldHtml(f, edits); }).join('') + '</div>';
+      }).join('') + '</section>';
+    }).join('');
+    var off = st.sending || data.blocked || !Object.keys(edits).length;
+    h += '<div class="st-foot"><button type="button" class="btn main" data-st-save data-f="st-save"' + (off ? ' disabled' : '') + '>Save</button><span class="muted">' +
+      (data.kind === 'committed' ? 'Saves to <span class="mono">' + esc(data.file) + '</span>, for you only.'
+                                 : 'Saves to <span class="mono">config.yaml</span> in the project\'s folder in the home.') + '</span>';
+    if (st.saved && !Object.keys(edits).length) h += '<span class="muted" role="status">Saved.</span>';
+    if (data.blocked) h += '<span class="line amber">' + esc(data.blocked) + '</span>';
+    if (st.problems) h += '<div class="st-err" role="alert">' + esc(st.problems) + '</div>';
+    if (st.error) h += '<div class="st-err">' + esc('cannot read the settings: ' + st.error) + '</div>';
+    return h + '</div><p class="note">Runs started from now on use this. A run already going keeps its model, context budget and run limits; ' +
+      'reviewer settings, review rounds and fix attempts may reach it. In a session you open in Claude Code, the context wrap-up applies at its next tool call.</p>';
+  }
+  function renderSettings() {
+    var st = state.settings, box = $('settings-view');
+    if (st && st.project !== selected()) st = null;  // never one project's form under another's name
+    var html = settingsHtml(st);
+    if (box.settingsShown === html) return;  // a redraw would close an open list
+    box.settingsShown = html;
+    paint(box, html);
+  }
+  async function refreshSettings() {
+    var project = selected();
+    if (!project) { state.settings = null; return renderSettings(); }
+    var st = state.settings;
+    if (!st || st.project !== project) {
+      st = state.settings = {project: project, text: null, data: null, error: '', problems: '', sending: false, saved: false};
+      renderSettings();
+    }
+    try {
+      var r = await api(settingsUrl(project));
+      if (!r.ok) throw new Error(await errorOf(r));
+      var text = await r.text();
+      st.error = '';
+      if (text !== st.text) { st.text = text; st.data = JSON.parse(text); }
+    } catch (e) { st.error = String(e && e.message || e); }
+    if (state.settings === st) renderSettings();
+  }
+  async function pollSettings() {
+    clearTimeout(state.settingsTimer);
+    if (state.view !== 'settings') return;
+    await refreshSettings();
+    clearTimeout(state.settingsTimer);
+    if (state.view === 'settings') state.settingsTimer = setTimeout(pollSettings, POLL_MS);
+  }
+  function editSetting(key, value) {
+    var st = state.settings;
+    if (!st || st.project !== selected() || !fieldOf(st, key)) return;
+    if (value === undefined) delete editsOf(st.project)[key];
+    else editsOf(st.project)[key] = value;
+    st.problems = '';
+    st.saved = false;
+    renderSettings();
+  }
+  async function saveSettings() {
+    var st = state.settings;
+    if (!st || st.sending || st.project !== selected()) return;
+    var edits = editsOf(st.project), sent = {}, changes = {};
+    Object.keys(edits).forEach(function (key) {
+      var f = fieldOf(st, key), v = sent[key] = edits[key];
+      // a number goes as a number; anything else as typed, for the server to refuse in its own words
+      changes[key] = v !== null && (f.kind === 'int' || f.kind === 'money') && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v)
+        : v !== null && f.kind === 'time' ? v.trim() : v;
+    });
+    if (!Object.keys(changes).length) return;
+    st.sending = true;
+    st.problems = '';
+    renderSettings();
+    try {
+      var r = await post(settingsUrl(st.project), {changes: changes});
+      if (!r.ok) st.problems = await errorOf(r);
+      else {
+        st.saved = true;
+        Object.keys(sent).forEach(function (key) { if (edits[key] === sent[key]) delete edits[key]; });
+      }
+    } catch (e) { st.problems = 'not saved: ' + String(e && e.message || e); }
+    await refreshSettings();
+    st.sending = false;
+    if (state.settings === st) renderSettings();
+  }
+
+  function setView(view) {
+    if (view === 'answer' && !selected()) view = 'board';  // the project view is one project's: the filter names it
+    var was = state.view;
+    state.view = view;
+    $('board-view').hidden = view !== 'board';
+    $('specs-view').hidden = view !== 'specs';
+    $('answer-view').hidden = view !== 'answer';
+    $('settings-view').hidden = view !== 'settings';
+    $('view-board').setAttribute('aria-selected', view === 'board' || view === 'answer' ? 'true' : 'false');  // the project view stands in for the columns
+    $('view-specs').setAttribute('aria-selected', view === 'specs' ? 'true' : 'false');
+    $('view-settings').setAttribute('aria-selected', view === 'settings' ? 'true' : 'false');
+    if (view === 'specs') { renderSpecs(); pollSpecs(); } else clearTimeout(state.specsTimer);
+    if (view === 'settings') { renderSettings(); pollSettings(); } else clearTimeout(state.settingsTimer);
+    if (view === 'answer' && was !== 'answer') openAnswer();
+    if (view !== 'answer' && state.answer) { state.answer = null; $('answer-view').innerHTML = ''; }  // its choices go with it
+    renderAsk();
+  }
+  function goToSpec(project, id) {
+    // from a drawer's requirement to its place in the Specs view
+    closeDrawer(true);
+    if (selected() && selected() !== project) { state.project = project; local('localStorage', PROJECT, project); renderBoard(); }
+    state.specPick = project;
+    if (state.specs && state.specs.project === project) { state.specs.wanted = {project: project, id: id}; }
+    else state.specs = {project: project, indexText: null, index: null, error: '', area: '', files: {}, html: null, jump: null, target: null,
+                        wanted: {project: project, id: id}};
+    setView('specs');
+  }
+
+  // ------------------------------------------------ the project view: a whole project's questions at once
+  // state.questions: GET /api/questions/<project> for the project the filter names, read again whenever the board
+  // changes (its cards' chips follow every open item and every answer sent), for the headline's count and the view:
+  //   {project, text, data, error, busy, again}
+  // state.answer: the open view, dropped when it is left, choices and all:
+  //   {project, sel: the selected key, cards: {[key]: {choices, notes}}, sending, sendError}
+  // A card gets choices only when it is first selected (prePick), so a card never opened sends nothing.
+
+  function qCards() {
+    var q = state.questions;
+    return q && q.data && q.project === selected() ? q.data.cards || [] : [];
+  }
+  function viewCard(key) { return qCards().filter(function (c) { return c.key === key; })[0]; }
+  function claudeCard(c) { return !c.offer || c.offer.recommended === 'claude'; }
+  function openOf(c) { return (c.items || []).filter(function (i) { return !i.sent; }); }
+  function toAnswer() {
+    // what "Answer <n> questions" counts: the open items of the cards answered here (not those sent to Claude Code)
+    return qCards().reduce(function (n, c) { return n + (claudeCard(c) ? 0 : openOf(c).length); }, 0);
+  }
+  function renderAsk() {
+    var n = toAnswer(), b = $('ask'), text = 'Answer ' + plural(n, 'question', 'questions');
+    if (b.textContent !== text) b.textContent = text;
+    b.hidden = !(n > 0 && state.view !== 'answer');
+  }
+  function drawnSig(data) {
+    // what the project view draws from the questions: not the cards' cost, minutes or last activity, which move on every
+    // event of a run, so a live run does not redraw the view under the owner
+    return JSON.stringify([(data.cards || []).map(function (c) {
+      return [c.key, c.card && c.card.title, c.card && c.card.live, c.answerable, c.items, c.offer];
+    }), data.elsewhere]);
+  }
+  function fetchQuestions() {
+    // at most one request in flight; a call meanwhile reads once more after it. Resolves once the data is current.
+    var project = selected(), q = state.questions;
+    if (!project) { state.questions = null; renderAsk(); return Promise.resolve(); }
+    if (!q || q.project !== project) q = state.questions = {project: project, text: null, data: null, error: '', busy: null, again: null};
+    if (q.busy) {
+      if (!q.again) q.again = q.busy.then(function () { q.again = null; return fetchQuestions(); });
+      return q.again;
+    }
+    q.busy = (async function () {
+      var changed = false;
+      try {
+        var r = await api('/api/questions/' + encodeURIComponent(project));
+        if (!r.ok) throw new Error(await errorOf(r));
+        var text = await r.text();
+        q.error = '';
+        if (text !== q.text) {
+          var data = JSON.parse(text), sig = drawnSig(data);
+          q.text = text;
+          q.data = data;
+          if (sig !== q.sig) { q.sig = sig; changed = true; }
+        }
+      } catch (e) {
+        changed = q.error !== String(e && e.message || e);
+        q.error = String(e && e.message || e);
+      }
+      if (state.questions !== q || !changed) return;
+      renderAsk();
+      if (state.answer && state.answer.project === project) renderAnswer(true);
+    })().finally(function () { q.busy = null; });
+    return q.busy;
+  }
+  function slotOf(a, key) { return a.cards[key] || (a.cards[key] = {choices: null, notes: {}}); }
+  function cardDone(c, slot) {
+    // opened, and every open item picked (Other with its words) or skipped
+    var open = openOf(c);
+    return !!(slot && slot.choices) && open.length > 0 && open.every(function (i) {
+      var p = slot.choices.picks[i.id];
+      return p && (p.pick === 'skip' || answerOfPick(i, p));
+    });
+  }
+  function sendable(a) {
+    // every opened card's answers, for the one Send
+    var out = [];
+    qCards().forEach(function (c) {
+      var slot = a.cards[c.key];
+      if (!claudeCard(c) && slot && slot.choices) out = out.concat(answersOf(c.key, c.items, slot.choices));
+    });
+    return out;
+  }
+  function navHtml(a) {
+    var h = '', q = state.questions, elsewhere = q && q.data && q.data.elsewhere || {};
+    qCards().forEach(function (c) {
+      var title = c.card && c.card.title || '', open = openOf(c).length;
+      if (claudeCard(c)) {  // answered in Claude Code: listed with its reason, not picked, not counted
+        h += '<div class="an-c off"><span class="an-k">' + esc(c.key) + '</span><span class="an-n">' + open + '</span>' +
+          '<span class="an-tt">' + esc(c.offer && c.offer.why || 'answer it in Claude Code') + '</span>' +
+          '<span class="do">' + esc('asf:answer ' + c.key) + '</span></div>';
+        return;
+      }
+      // refused: answers this Send could not place, and answers sent earlier that a run refused (Retry or Withdraw)
+      var slot = a.cards[c.key], mark, cls = 'an-n', say;
+      var refused = (c.items || []).filter(function (i) { return (slot && slot.notes[i.id]) || (i.sent && i.sent.refused); }).length;
+      if (refused) { mark = open ? '! ' + open : '!'; cls += ' warn'; say = plural(open, 'open item', 'open items') + ', ' + plural(refused, 'answer', 'answers') + ' not taken'; }
+      else if (!open) { mark = 'sent'; say = 'every answer sent'; }
+      else if (cardDone(c, slot)) { mark = '✓'; cls += ' done'; say = 'all picked or skipped'; }
+      else { mark = String(open); say = plural(open, 'open item', 'open items'); }
+      h += '<button type="button" class="an-c" data-an-card="' + esc(c.key) + '" data-f="' + esc('an-c-' + c.key) + '"' +
+        (c.key === a.sel ? ' aria-current="true"' : '') + ' aria-label="' + esc(c.key + (title ? ', ' + title : '') + ': ' + say) + '">' +
+        '<span class="an-k">' + esc(c.key) + '</span><span class="' + cls + '">' + esc(mark) + '</span>' +
+        (title ? '<span class="an-tt" title="' + esc(title) + '">' + esc(title) + '</span>' : '') + '</button>';
+    });
+    var hint = ' · answer in Claude Code (<span class="mono">asf:answer</span>)';
+    if (elsewhere.specs > 0) h += '<div class="an-else">' + esc(plural(elsewhere.specs, 'spec question', 'spec questions')) + hint + '</div>';
+    if (elsewhere.merged > 0) h += '<div class="an-else">' + esc(elsewhere.merged + ' on merged work') + hint + '</div>';
+    return h;
+  }
+  function pickedHtml(a) {
+    var c = viewCard(a.sel), q = state.questions;
+    if (!c) {
+      if (!q || (!q.data && !q.error)) return '<p class="note">Reading the questions…</p>';
+      if (!q.data) return '<p class="note">' + esc('cannot read the questions: ' + q.error) + '</p>';
+      return '<p class="note">' + esc((a.sel ? a.sel + ' has nothing left to answer here. ' : '') + 'Pick a card on the left.') + '</p>';
+    }
+    var slot = slotOf(a, c.key), card = c.card || {};
+    slot.choices = prePick(c.items, c.offer, slot.choices);  // seen now: its recommended answers are picked
+    return '<div class="d-key">' + esc(c.key) + '</div>' +
+      '<h2>' + esc(card.title || c.key) + '</h2>' + cardAnswers(c.key, c.items, c.offer, slot.choices, {notes: slot.notes, live: card.live});
+  }
+  function footHtml(a) {
+    var n = sendable(a).length;
+    return '<span class="muted">' + esc(n + ' of ' + toAnswer() + ' picked') + '</span>' +
+      '<button type="button" class="btn main aq-send" data-an-send="1" data-f="an-send"' + (n && !a.sending ? '' : ' disabled') + '>' +
+      esc(a.sending ? 'Sending…' : 'Send all ' + n) + '</button>' +
+      (a.sendError ? '<div class="aq-err" role="alert">' + esc(a.sendError) + '</div>' : '');
+  }
+  function keepNode(el, html, keep) {
+    // put html in el, but keep el's node that matches the selector keep, as it is, in place of its twin in html: what
+    // is in it (focus, an open list, a word half typed, a tooltip) is not lost. false, and nothing done, when either
+    // has none, or they are not as deep. Only the nodes around it are replaced; it is never moved, which would blur it.
+    var old = el.querySelector(keep), fresh = document.createElement('div');
+    if (!old) return false;
+    fresh.innerHTML = html;
+    var twin = fresh.querySelector(keep), live = [], made = [], n;
+    if (!twin) return false;
+    for (n = old; n !== el; n = n.parentNode) live.unshift(n);
+    for (n = twin; n !== fresh; n = n.parentNode) made.unshift(n);
+    if (live.length !== made.length) return false;
+    var p = el, q = fresh;
+    live.forEach(function (stay, i) {
+      var next = made[i];
+      Array.prototype.slice.call(p.childNodes).forEach(function (c) { if (c !== stay) p.removeChild(c); });
+      while (q.firstChild !== next) p.insertBefore(q.firstChild, stay);
+      while (next.nextSibling) p.appendChild(next.nextSibling);
+      if (i < live.length - 1) {  // a node on the way down: its attributes become the fresh one's
+        Array.prototype.slice.call(stay.attributes).forEach(function (a) { if (!next.hasAttribute(a.name)) stay.removeAttribute(a.name); });
+        Array.prototype.slice.call(next.attributes).forEach(function (a) { stay.setAttribute(a.name, a.value); });
+      }
+      p = stay;
+      q = next;
+    });
+    return true;
+  }
+  function paint(el, html, keep) {
+    // put html in el, giving focus (and a text box's caret) back to what had it; to the view when that is gone or
+    // disabled. keep: a selector of a node to keep as it is (keepNode), when there is one
+    var on = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
+    var focus = on && on.getAttribute('data-f'), caret = on && on.type === 'text' ? [on.selectionStart, on.selectionEnd] : null;
+    if (!(keep && keepNode(el, html, keep))) el.innerHTML = html;
+    if (!focus || el.contains(on)) return;
+    var f = el.querySelector(sel('data-f', focus));
+    if (f && !f.disabled) { f.focus(); if (caret && f.setSelectionRange) f.setSelectionRange(caret[0], caret[1]); }
+    else (el.closest('main') || el).focus({preventScroll: true});
+  }
+  function renderAnswer(poll) {
+    // poll: redrawn because the questions changed, not because the owner did something; the selected card is then kept
+    // as it is (focus, an open Applied list, a word half typed) unless what it draws changed
+    var a = state.answer;
+    if (!a) return;
+    var card = pickedHtml(a);  // first: selecting a card pre-picks it, which the list and the footer count
+    var open = toAnswer(), q = state.questions, c = viewCard(a.sel), slot = a.cards[a.sel];
+    var sig = JSON.stringify([a.sel, c ? [c.items, c.offer, c.card && c.card.title, c.card && c.card.live] : card, slot ? slot.notes : null]);
+    var top = '<button type="button" class="btn" data-an-back="1" data-f="an-back">← Back</button><span><b>' + esc(a.project) + '</b>' +
+      (q && q.data ? ' · ' + esc(plural(open, 'item', 'items') + ' to answer') : '') + '</span>';
+    paint($('answer-view'), '<div class="an-top">' + top + '</div><div class="an-body"><nav class="an-cards" id="an-nav" aria-label="Cards with questions">' +
+      navHtml(a) + '</nav><section class="an-card" aria-label="' + esc(a.sel || 'card') + '">' + card + '</section></div>' +
+      '<div class="an-foot" id="an-foot">' + footHtml(a) + '</div>', poll === true && sig === a.cardSig ? '.an-card' : null);
+    a.cardSig = sig;
+  }
+  function countAnswer() {
+    // typing: the list's marks and the footer's count, without redrawing the box being typed in
+    var a = state.answer;
+    if (!a || !$('an-nav')) return;
+    paint($('an-nav'), navHtml(a));
+    paint($('an-foot'), footHtml(a));
+  }
+  function openAnswer() {
+    var first = qCards().filter(function (c) { return !claudeCard(c) && openOf(c).length; })[0];
+    state.answer = {project: selected(), sel: first ? first.key : '', cards: {}, sending: false, sendError: ''};
+    renderAnswer();
+    var b = $('answer-view').querySelector('[aria-current="true"]') || $('answer-view');
+    b.focus();
+    fetchQuestions();
+  }
+  function leaveAnswer() {
+    setView('board');
+    if (!$('ask').hidden) $('ask').focus(); else $('view-board').focus();
+  }
+  async function sendAll() {
+    // one batch with every opened card's picks; refusals show on their items, the answers taken come back as sent
+    var a = state.answer, answers = a ? sendable(a) : [];
+    if (!answers.length || a.sending) return;
+    a.sending = true;
+    a.sendError = '';
+    answers.forEach(function (x) { delete slotOf(a, x.key).notes[x.id]; });
+    renderAnswer();
+    try {
+      var reply = await sendAnswers(a.project, answers);
+      (reply.results || []).forEach(function (r) { if (!r.ok) slotOf(a, r.key).notes[r.id] = 'refused: ' + (r.why || 'no reason given'); });
+    } catch (e) { a.sendError = String(e && e.message || e); }
+    if (state.answer !== a) return;
+    await fetchQuestions();
+    a.sending = false;
+    if (state.answer === a) renderAnswer();
+  }
+  async function changeInView(a, key, id, what) {
+    // Retry or Withdraw an answer sent earlier, through the per-answer routes, as the drawer does
+    var slot = slotOf(a, key);
+    delete slot.notes[id];
+    try {
+      var r = await post('/api/answer/' + encodeURIComponent(a.project) + '/' + encodeURIComponent(key) + '/' + encodeURIComponent(id) + '/' + what, {});
+      if (!r.ok) slot.notes[id] = await errorOf(r);
+    } catch (e) { slot.notes[id] = 'cannot reach the board server: ' + (e && e.message || e); }
+    if (state.answer !== a) return;
+    renderAnswer();
+    await fetchQuestions();
+  }
+
+  // ------------------------------------------------ events
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target : ev.target.parentElement;
+    if (!t) return;
+    if (t.closest('a')) return;  // a PR link on a card opens the PR, not the drawer
+    var open = t.closest('[data-open]');
+    if (open) return openDrawer(open.getAttribute('data-project'), open.getAttribute('data-open'));
+    var view = t.closest('[data-view]');
+    if (view) return setView(view.getAttribute('data-view'));
+    var area = t.closest('[data-area]');
+    if (area && state.specs) {
+      state.specs.area = area.getAttribute('data-area');
+      state.specs.jump = null;
+      state.specs.target = null;
+      renderSpecs();
+      return refreshSpecs();
+    }
+    var spec = t.closest('[data-spec-req]');
+    if (spec) return goToSpec(spec.getAttribute('data-project'), spec.getAttribute('data-spec-req'));
+    if (t.closest('[data-showall]')) { state.showAllDone = !state.showAllDone; return renderBoard(); }
+    if (t.closest('[data-st-save]')) return saveSettings();
+    var stReset = t.closest('[data-st-reset]');
+    if (stReset) return editSetting(stReset.getAttribute('data-st-reset'), null);
+    var stUndo = t.closest('[data-st-undo]');
+    if (stUndo) return editSetting(stUndo.getAttribute('data-st-undo'));
+    var a = !state.drawer && state.view === 'answer' ? state.answer : null;
+    if (a) {  // the project view
+      if (t.closest('[data-an-back]')) return leaveAnswer();
+      var pc = t.closest('[data-an-card]');
+      if (pc) { a.sel = pc.getAttribute('data-an-card'); return renderAnswer(); }
+      var apick = t.closest('[data-aq-pick], [data-aq-skip]');
+      if (apick) return answerPick(apick);
+      if (t.closest('[data-an-send]')) return sendAll();
+      var aact = t.closest('[data-aq-act]'), aitem = aact && aact.closest('[data-item]');
+      if (aact && aitem) return changeInView(a, aitem.getAttribute('data-key'), aitem.getAttribute('data-item'), aact.getAttribute('data-aq-act'));
+      return;
+    }
+    if (t.closest('#backdrop') || t.closest('#d-close')) return closeDrawer();
+    var d = state.drawer;
+    if (!d) return;
+    var pick = t.closest('[data-aq-pick], [data-aq-skip]');
+    if (pick) return answerPick(pick);
+    if (t.closest('[data-aq-send]')) return sendCard(d);
+    var act = t.closest('[data-aq-act]'), box = act && act.closest('[data-item]');
+    if (act && box) {
+      var item = (d.data && d.data.items || []).filter(function (i) { return i.id === box.getAttribute('data-item'); })[0];
+      if (!item) return;
+      delete d.errors[item.id];
+      return changeAnswer(d, item.id, act.getAttribute('data-aq-act'));
+    }
+    var fold = t.closest('[data-fold]');
+    if (fold) { var id = fold.getAttribute('data-fold'); d.expanded[id] = !d.expanded[id]; return renderDrawer(); }
+    var jump = t.closest('[data-anchor-to]');
+    if (jump) return showTab(jump.getAttribute('data-tab'), jump.getAttribute('data-anchor-to'));
+    var tab = t.closest('.tab[data-tab]');
+    if (tab) return showTab(tab.getAttribute('data-tab'));
+  });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.id === 'project') {
+      state.project = t.value;
+      local('localStorage', PROJECT, t.value);
+      renderAll();
+      if (state.view === 'specs') pollSpecs();
+      if (state.view === 'settings') pollSettings();
+    } else if (t.hasAttribute && t.hasAttribute('data-st')) {
+      editSetting(t.getAttribute('data-st'), t.value);
+    } else if (t.id === 'spec-project') {
+      state.specPick = t.value;
+      pollSpecs();
+    } else if (t.hasAttribute && t.hasAttribute('data-aq-way')) {
+      var cc = cardChoices(t.getAttribute('data-key'));  // the card's "Applied" line
+      if (cc && cc.choices) cc.choices.way = t.value === 'apply' ? 'apply' : 'record';
+    }
+  });
+  document.addEventListener('input', function (ev) {
+    var t = ev.target;
+    if (!t.hasAttribute) return;
+    if (t.hasAttribute('data-aq-text')) answerText(t);
+    else if (t.tagName === 'INPUT' && t.hasAttribute('data-st')) editSetting(t.getAttribute('data-st'), t.value);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && state.drawer) {
+      // Esc in a card's answers (an item, its Applied line, Send, the box itself) must not throw the draft away
+      if (ev.target.closest && ev.target.closest('[data-item], [data-key], [data-aq-send], .aq-box')) return;
+      ev.preventDefault(); closeDrawer(); return;
+    }
+    if (ev.key === 'Escape' && state.view === 'answer') {
+      // Esc leaves the project view, as Back does, from Back, a card in the list or the view itself; never from inside a
+      // card's answers (a pill, skip, a text box, its Applied line), Send, or a select, which would throw every card's
+      // draft away, nor while a Send is in flight (its refusals are shown only here)
+      if (ev.target.closest && ev.target.closest('.an-card, [data-item], [data-key], [data-an-send], input, textarea, select')) return;
+      if (state.answer && state.answer.sending) return;
+      ev.preventDefault(); leaveAnswer(); return;
+    }
+    var el = ev.target;
+    if ((ev.key === 'Enter' || ev.key === ' ') && el.getAttribute && el.getAttribute('role') === 'button' && el.getAttribute('data-open') !== null) {
+      ev.preventDefault();
+      openDrawer(el.getAttribute('data-project'), el.getAttribute('data-open'));
+    }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { lookedNow(); return; }
+    var look = when(local('localStorage', LAST_LOOK));  // back after a break: new is what came since it was hidden
+    if (!isNaN(look)) { state.baseline = look; local('sessionStorage', BASELINE, String(look)); }
+    renderBoard();
+  });
+  window.addEventListener('pagehide', lookedNow);
+
+  state.project = local('localStorage', PROJECT) || '';
+  startBaseline();
+  setInterval(renderStatus, 1000);
+  pollBoard();
+})();
+</script>
+</body>
+</html>

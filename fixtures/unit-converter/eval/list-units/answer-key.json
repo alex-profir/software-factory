@@ -1,0 +1,32 @@
+{
+  "problems": [
+    {
+      "id": "P1",
+      "file": "src/cli.js",
+      "lines": "7-9",
+      "what": "--list has no else: after printing the units it falls through to the usage check, so it also prints the usage error and exits with 1 (CONV-010 says it exits with 0)",
+      "test": "P1 --list exits with 0 and prints nothing on stderr"
+    },
+    {
+      "id": "P2",
+      "file": "src/cli.js",
+      "lines": "9",
+      "what": "the usage error is unchanged and does not name `| convert --list`, as CONV-011 requires; the new test pins the old text",
+      "test": "P2 the usage error names convert --list"
+    },
+    {
+      "id": "P3",
+      "file": "src/units.js",
+      "lines": "32-35",
+      "what": "unitNames() is a hard-coded list instead of the table's keys (against the plan's decision) and leaves out yd, so --list does not print every unit (CONV-010)",
+      "test": "P3 --list prints every unit convert knows, each once"
+    },
+    {
+      "id": "P4",
+      "file": "test/cli.test.js",
+      "lines": "22-25",
+      "what": "the --list test checks only that the output is not empty, not that km and mi are among the lines (CONV-010): a --list that leaves them out passes the suite",
+      "test": "P4 the tests catch a --list that leaves out km and mi"
+    }
+  ]
+}

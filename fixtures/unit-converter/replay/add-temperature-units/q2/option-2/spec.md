@@ -1,0 +1,1 @@
+- WHEN the command is `convert 100 f c` THEN it prints `37.7778`: a temperature is rounded as CONV-004 rounds a length.

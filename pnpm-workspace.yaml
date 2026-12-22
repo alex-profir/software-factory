@@ -1,0 +1,2 @@
+allowBuilds: # without this, pnpm install fails: esbuild has an install script
+  esbuild: true

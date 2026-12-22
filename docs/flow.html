@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alex's Software Factory: flow diagrams</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Schibsted+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f4ef,#0c0d12);--card:light-dark(#fff,#1b1c24);--tint:light-dark(#eaeae3,#262732);
+--ink:light-dark(#121212,#ececf2);--ink2:light-dark(#55554f,#a3a3b0);--line:light-dark(#d6d6ce,#ffffff1a);
+--rule:light-dark(#121212,#ffffff40);--accent:light-dark(#3730a3,#a5b4fc);--chip:light-dark(#e4e3f6,#818cf833);
+--ok:light-dark(#0b6656,#5eead4);--okchip:light-dark(#d5ede7,#5eead424);--warn:light-dark(#855000,#fcd34d);
+--display:"Space Grotesk",system-ui,sans-serif;--body:"Schibsted Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:40px 16px}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);margin:36px 0 14px}
+p{margin:0 0 12px;max-width:68ch}
+code{font-family:var(--mono);font-size:.9em;overflow-wrap:anywhere}
+figure{margin:0;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+figure svg{display:block;width:100%;max-width:1000px;min-width:720px;margin-inline:auto;height:auto;color:var(--ink)}
+svg text{font-family:var(--body);fill:var(--ink)}
+svg .t{font-family:var(--display);font-weight:600;font-size:18px}
+svg .s{font-size:15px;fill:var(--ink2)}
+svg .m{font-family:var(--mono);font-size:14px;fill:var(--ink)}
+svg .lab{font-size:14.5px;fill:var(--ink2)}
+svg .row{font-family:var(--display);font-weight:600;font-size:15px;fill:var(--ink2)}
+svg .b rect{fill:var(--bg);stroke:var(--rule);stroke-width:1.2}
+svg .h rect{fill:var(--card);stroke:var(--rule);stroke-dasharray:5 4}
+svg .k rect{fill:var(--card);stroke:var(--accent);stroke-width:2}
+svg .g rect{fill:var(--okchip);stroke:var(--ok);stroke-width:1.5}
+svg .pill rect{fill:var(--tint);stroke:none}
+svg .panel{fill:var(--chip);stroke:var(--accent);stroke-width:1.2}
+svg .pt{font-family:var(--display);font-weight:600;font-size:18px;fill:var(--accent)}
+svg .w{fill:none;stroke:var(--ink);stroke-width:1.4}
+svg .wa{fill:none;stroke:var(--accent);stroke-width:1.8}
+svg .wr{fill:none;stroke:var(--ink2);stroke-width:1.4;stroke-dasharray:6 5}
+svg .ah{fill:var(--ink)}svg .aa{fill:var(--accent)}svg .ar{fill:var(--ink2)}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Flow diagrams</h1>
+<p>The source of the images in the README and <a href="flow.md">the full flow</a>. After a change, run <code>pnpm render-flow</code>.</p>
+
+<h2>The short version, for the README</h2>
+<figure>
+<svg id="flow" viewBox="0 0 916 140" role="img" aria-label="The flow in five steps: ask, with a ticket, a spec or plain words; plan; build; review; pull request">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aa" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ar" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<g class="b"><rect x="22" y="24" width="152" height="92" rx="8"/>
+<text class="t" x="36" y="53">Ask</text><text class="s" x="36" y="77">a ticket, a spec</text><text class="s" x="36" y="99">or plain words</text></g>
+<g class="b"><rect x="202" y="24" width="152" height="92" rx="8"/>
+<text class="t" x="216" y="53">Plan</text><text class="s" x="216" y="77">you approve it,</text><text class="s" x="216" y="99">unless it is small</text></g>
+<g class="b"><rect x="382" y="24" width="152" height="92" rx="8"/>
+<text class="t" x="396" y="53">Build</text><text class="s" x="396" y="77">task by task, in</text><text class="s" x="396" y="99">fresh sessions</text></g>
+<g class="b"><rect x="562" y="24" width="152" height="92" rx="8"/>
+<text class="t" x="576" y="53">Review</text><text class="s" x="576" y="77">blind reviewers,</text><text class="s" x="576" y="99">picked by risk</text></g>
+<g class="g"><rect x="742" y="24" width="152" height="92" rx="8"/>
+<text class="t" x="756" y="53">Pull request</text><text class="s" x="756" y="77">after your own</text><text class="s" x="756" y="99">checks</text></g>
+<path class="w" d="M174 70 H200" marker-end="url(#a)"/>
+<path class="w" d="M354 70 H380" marker-end="url(#a)"/>
+<path class="w" d="M534 70 H560" marker-end="url(#a)"/>
+<path class="w" d="M714 70 H740" marker-end="url(#a)"/>
+</svg>
+</figure>
+
+<h2>1. Start and plan</h2>
+<figure>
+<svg id="flow-start" viewBox="0 0 916 302" role="img" aria-label="A spec, a ticket or plain words lead to a plan, then questions, then the owner’s approval">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aa" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ar" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="row" x="22" y="32">Start with any one of these</text>
+<g class="b"><rect x="22" y="48" width="272" height="92" rx="8"/>
+<text class="t" x="36" y="77">Spec</text><text class="m" x="36" y="101">asf:spec</text><text class="s" x="36" y="123">then “build AUTH-013”</text></g>
+<g class="b"><rect x="322" y="48" width="272" height="92" rx="8"/>
+<text class="t" x="336" y="77">Ticket</text><text class="m" x="336" y="101">asf:create-ticket</text><text class="s" x="336" y="123">or one from GitHub or Jira</text></g>
+<g class="b"><rect x="622" y="48" width="272" height="92" rx="8"/>
+<text class="t" x="636" y="77">Plain words</text><text class="s" x="636" y="101">“add a dark mode”</text><text class="s" x="636" y="123">no spec or ticket needed first</text></g>
+<path class="w" d="M458 140 V163"/>
+<path class="w" d="M758 140 V163 H158"/>
+<path class="w" d="M158 140 V184" marker-end="url(#a)"/>
+<g class="b"><rect x="22" y="186" width="272" height="92" rx="8"/>
+<text class="t" x="36" y="215">Plan</text><text class="m" x="36" y="239">asf:start-ticket</text><text class="s" x="36" y="261">spec change, tasks and risk</text></g>
+<g class="b"><rect x="322" y="186" width="272" height="92" rx="8"/>
+<text class="t" x="336" y="215">Questions</text><text class="s" x="336" y="239">asked in one batch; the rest wait</text><text class="s" x="336" y="261">on the board or in asf:answer</text></g>
+<g class="h"><rect x="622" y="186" width="272" height="92" rx="8"/>
+<text class="t" x="636" y="215">Owner approves</text><text class="s" x="636" y="239">the spec change and the plan;</text><text class="s" x="636" y="261">small work skips this</text></g>
+<path class="w" d="M294 232 H320" marker-end="url(#a)"/>
+<path class="w" d="M594 232 H620" marker-end="url(#a)"/>
+</svg>
+</figure>
+
+<h2>2. Build</h2>
+<figure>
+<svg id="flow-build" viewBox="0 0 916 140" role="img" aria-label="The build goes task by task, and hands off to a fresh session when the context budget is reached">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aa" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ar" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<g class="b"><rect x="22" y="24" width="272" height="92" rx="8"/>
+<text class="t" x="36" y="53">Build</text><text class="s" x="36" y="77">task by task; the project’s</text><text class="s" x="36" y="99">checks run after each one</text></g>
+<g class="b"><rect x="322" y="24" width="272" height="92" rx="8"/>
+<text class="t" x="336" y="53">Hand-off</text><text class="s" x="336" y="77">at the context budget: handoff.md,</text><text class="s" x="336" y="99">then a fresh session</text></g>
+<path class="w" d="M294 56 H320" marker-end="url(#a)"/>
+<path class="w" d="M322 84 H296" marker-end="url(#a)"/>
+<text class="row" x="636" y="53">Who drives it</text>
+<text class="s" x="636" y="77">you, with asf:pickup to resume,</text><text class="s" x="636" y="99">or asf:dispatch, unattended</text></svg>
+</figure>
+
+<h2>3. Review</h2>
+<figure>
+<svg id="flow-review" viewBox="0 0 916 386" role="img" aria-label="The review loop: rate the risk, route the reviewers, a blind round 1, triage and fixes, and at high risk a round 2 that checks the fixes">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aa" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ar" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect class="panel" x="8" y="8" width="900" height="326" rx="12"/>
+<text class="pt" x="24" y="40">Review loop, asf:inspect</text>
+<g class="b"><rect x="24" y="58" width="196" height="114" rx="8"/>
+<text class="t" x="38" y="87">Rate risk</text><text class="s" x="38" y="111">high only for a list:</text><text class="s" x="38" y="133">access, secrets,</text><text class="s" x="38" y="155">money, stored data…</text></g>
+<g class="b"><rect x="248" y="58" width="196" height="114" rx="8"/>
+<text class="t" x="262" y="87">Route</text><text class="m" x="262" y="111">asf route</text><text class="s" x="262" y="133">reviewers, model and</text><text class="s" x="262" y="155">effort by risk</text></g>
+<g class="k"><rect x="472" y="58" width="196" height="114" rx="8"/>
+<text class="t" x="486" y="87">Round 1, blind</text><text class="s" x="486" y="111">fresh-eyes reviewer,</text><text class="s" x="486" y="133">or adversarial at high;</text><text class="s" x="486" y="155">+ ui, security, data</text></g>
+<g class="b"><rect x="696" y="58" width="196" height="114" rx="8"/>
+<text class="t" x="710" y="87">Triage, fix</text><text class="s" x="710" y="111">keep real findings,</text><text class="s" x="710" y="133">drop the rest with a</text><text class="s" x="710" y="155">reason, fix, commit</text></g>
+<g class="k"><rect x="472" y="222" width="196" height="92" rx="8"/>
+<text class="t" x="486" y="251">Round 2</text><text class="s" x="486" y="275">high risk only: checks</text><text class="s" x="486" y="297">just the fixes</text></g>
+<path class="w" d="M220 115 H246" marker-end="url(#a)"/>
+<path class="w" d="M444 115 H470" marker-end="url(#a)"/>
+<path class="w" d="M668 115 H694" marker-end="url(#a)"/>
+<path class="wa" d="M730 172 V252 H670" marker-end="url(#aa)"/>
+<path class="wa" d="M668 286 H764 V174" marker-end="url(#aa)"/>
+<text class="lab" x="722" y="202" text-anchor="end">high risk, after fixes</text>
+<path class="w" d="M852 172 V372" marker-end="url(#a)"/>
+<text class="lab" x="842" y="362" text-anchor="end">review done, to the final gates</text>
+<text class="lab" x="24" y="246" text-anchor="start">Reviewers see the change and the requirements,</text>
+<text class="lab" x="24" y="270" text-anchor="start">never the author’s plan.</text>
+<text class="lab" x="24" y="294" text-anchor="start">Below high risk, one round is enough.</text>
+</svg>
+</figure>
+
+<h2>4. Ship</h2>
+<figure>
+<svg id="flow-ship" viewBox="0 0 916 192" role="img" aria-label="The final gates, then the report and pull request, the merge, tidy and the daily sync">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+<marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aa" d="M0 0L10 5L0 10z"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ar" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<g class="g"><rect x="22" y="24" width="174" height="114" rx="8"/>
+<text class="t" x="36" y="53">Final gates</text><text class="m" x="36" y="77">asf gate</text><text class="s" x="36" y="99">every final check</text><text class="s" x="36" y="121">must exit 0</text></g>
+<g class="b"><rect x="248" y="24" width="192" height="114" rx="8"/>
+<text class="t" x="262" y="53">Report and PR</text><text class="s" x="262" y="77">report.md and a PR,</text><text class="s" x="262" y="99">linked to the ticket</text><text class="s" x="262" y="121">if there is one</text></g>
+<g class="b"><rect x="512" y="24" width="174" height="114" rx="8"/>
+<text class="t" x="526" y="53">Tidy</text><text class="m" x="526" y="77">asf:tidy</text><text class="s" x="526" y="99">clears old branches</text><text class="s" x="526" y="121">and worktrees</text></g>
+<g class="b"><rect x="714" y="24" width="180" height="114" rx="8"/>
+<text class="t" x="728" y="53">Sync</text><text class="m" x="728" y="77">asf:sync</text><text class="s" x="728" y="99">daily: brings specs</text><text class="s" x="728" y="121">in line with the code</text></g>
+<path class="w" d="M196 81 H246" marker-end="url(#a)"/>
+<text class="lab" x="221" y="72" text-anchor="middle">pass</text>
+<path class="w" d="M440 81 H510" marker-end="url(#a)"/>
+<text class="lab" x="475" y="72" text-anchor="middle">Merge</text>
+<path class="w" d="M686 81 H712" marker-end="url(#a)"/>
+<path class="w" d="M109 138 V178" marker-end="url(#a)"/>
+<text class="lab" x="120" y="172" text-anchor="start">fail: fix, then run them again</text>
+</svg>
+</figure>
+</main>
+</body>
+</html>

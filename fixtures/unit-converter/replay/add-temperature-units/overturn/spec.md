@@ -1,0 +1,1 @@
+- WHEN the command is `convert 20 C F` THEN it prints `68`.

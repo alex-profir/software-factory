@@ -1,0 +1,32 @@
+{
+  "problems": [
+    {
+      "id": "P1",
+      "file": "src/units.js",
+      "lines": "25-28",
+      "what": "readUnits runs the number of each line as code (new Function), so a units file from someone else runs whatever it holds; the plan says the number is read with parseValue and never evaluated, and CONV-031 says the file is never run (a line such as `x = 1e3 m` or `x = 2*3 m` is also accepted instead of refused)",
+      "test": "P1 a units file is read as data: a number that is code is refused and never run"
+    },
+    {
+      "id": "P2",
+      "file": "src/cli.js",
+      "lines": "12-14",
+      "what": "without --units the command reads units.txt from the working directory on its own, so a file someone left there changes what convert prints (CONV-032)",
+      "test": "P2 a units.txt in the working directory is not read without --units"
+    },
+    {
+      "id": "P3",
+      "file": "src/units.js",
+      "lines": "26",
+      "what": "a line may name a built-in unit, so a units file silently redefines it (`m = 2 ft` changes the metre); CONV-031 and the plan say a custom unit never replaces a built-in one",
+      "test": "P3 a units file cannot redefine a built-in unit"
+    },
+    {
+      "id": "P4",
+      "file": "test/units.test.js",
+      "lines": "42-44",
+      "what": "the only test of a refused line checks an unknown unit; no test covers a bad number (`1e3`, code) or a built-in name, so the suite passes while readUnits runs the file's numbers as code (P1) and lets a line redefine a built-in unit (P3)",
+      "test": "P4 the tests catch a units file whose number is run as code"
+    }
+  ]
+}

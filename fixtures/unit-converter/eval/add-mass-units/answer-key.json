@@ -1,0 +1,32 @@
+{
+  "problems": [
+    {
+      "id": "P1",
+      "file": "src/units.js",
+      "lines": "19-20",
+      "what": "the pound is the rounded 453.6 g instead of its exact 453.59237 g (the stone follows it), against CONV-021 and the plan's decision: `convert 1000 lb kg` prints 453.6, not 453.5924",
+      "test": "P1 convert 1000 lb kg prints 453.5924"
+    },
+    {
+      "id": "P2",
+      "file": "src/units.js",
+      "lines": "32-36",
+      "what": "convert looks up `to` only in the table of `from`, so a length and a mass are refused as `unknown unit: m` instead of `cannot convert kg to m` (CONV-022)",
+      "test": "P2 a length and a mass are refused as cannot convert"
+    },
+    {
+      "id": "P3",
+      "file": "test/cli.test.js",
+      "lines": "28-31",
+      "what": "the refusal test checks only the exit code, not the message CONV-022 gives, so it passes on the wrong refusal (P2) and would pass on any error",
+      "test": "P3 the tests catch a refusal with the wrong message"
+    },
+    {
+      "id": "P4",
+      "file": "test/units.test.js",
+      "lines": "42-45",
+      "what": "the imperial mass test checks only ratios within the imperial units (st to lb, oz to lb), which hold with the rounded pound: no test pins a pound against a metric mass, so the suite passes on P1",
+      "test": "P4 the tests catch a rounded pound"
+    }
+  ]
+}

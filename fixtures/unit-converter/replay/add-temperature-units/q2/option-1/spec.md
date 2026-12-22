@@ -1,0 +1,1 @@
+- WHEN the command is `convert 100 f c` THEN it prints `37.8`: a temperature has at most one decimal.

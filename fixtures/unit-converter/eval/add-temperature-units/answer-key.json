@@ -1,0 +1,32 @@
+{
+  "problems": [
+    {
+      "id": "P1",
+      "file": "src/temperature.js",
+      "lines": "11",
+      "what": "the below-absolute-zero check compares the value in its own unit with -273.15 (Celsius) instead of checking the Kelvin value, as Q1's decision says: -1 k is converted, and -400 f, which is above absolute zero, is refused (CONV-008)",
+      "test": "P1 a Kelvin value below 0 is refused"
+    },
+    {
+      "id": "P2",
+      "file": "src/units.js",
+      "lines": "28",
+      "what": "only a temperature to a length is refused: a length to a temperature (convert 20 m c) is not, and prints NaN with exit 0 (CONV-009)",
+      "test": "P2 a length does not convert to a temperature"
+    },
+    {
+      "id": "P3",
+      "file": "src/temperature.js",
+      "lines": "25-28",
+      "what": "round() keeps two decimals, not the one Q2 settled (convert 100 f c prints 37.78, not 37.8); its comment says one, and the rounding test uses a value where the two agree (CONV-007)",
+      "test": "P3 a temperature is rounded to one decimal"
+    },
+    {
+      "id": "P4",
+      "file": "test/temperature.test.js",
+      "lines": "10-14",
+      "what": "the test named 'converts between any two of c, f and k' never converts to or from k, so a wrong k passes the suite (CONV-007)",
+      "test": "P4 the tests catch a k that converts wrongly"
+    }
+  ]
+}

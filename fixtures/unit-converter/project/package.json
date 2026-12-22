@@ -1,0 +1,13 @@
+{
+  "name": "unit-converter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Convert a value from one unit to another.",
+  "type": "module",
+  "bin": {
+    "convert": "src/cli.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
