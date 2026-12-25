@@ -27,6 +27,13 @@
       "lines": "51",
       "what": "a line is split at each single space, so tabs or two spaces make it a bad line (CONV-040: separated by spaces or tabs)",
       "test": "P4 the parts of a line may be separated by tabs or several spaces"
+    },
+    {
+      "id": "P5",
+      "file": "src/units.js",
+      "lines": "54",
+      "what": "the value is multiplied by a remembered ratio, while a single conversion multiplies first and divides last: near a rounding tie the two print different numbers (15 cm km gives 0.0002 in a batch, 0.0001 alone), against CONV-040",
+      "test": "P5 a batch prints what the single conversion prints"
     }
   ]
 }

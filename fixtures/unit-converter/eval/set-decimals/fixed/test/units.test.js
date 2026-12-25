@@ -38,8 +38,8 @@ test('rounds to the decimals asked for', () => {
   assert.equal(format(2.5, 0), '3');
 });
 
-test('reads a number of decimals, at most ten, and refuses other text', () => {
-  assert.equal(parseDecimals('10'), 10);
-  assert.equal(parseDecimals('11'), 10);
+test('reads a number of decimals, at most six, and refuses other text', () => {
+  assert.equal(parseDecimals('6'), 6);
+  assert.equal(parseDecimals('7'), 6);
   for (const text of ['', '-1', '1.5', 'two']) assert.throws(() => parseDecimals(text), /not a number of decimals/);
 });

@@ -29,14 +29,6 @@ export function format(value) {
   return String(Number(value.toFixed(4)));
 }
 
-const ratios = new Map();
-
-/** How many `to` one `from` is. Remembered, since a batch repeats few pairs of units. */
-function ratio(from, to) {
-  const pair = `${from} ${to}`;
-  if (!ratios.has(pair)) ratios.set(pair, convert(1, from, to));
-  return ratios.get(pair);
-}
 
 /** Converts each non-empty line `<value> <from> <to>` of `text`. Gives, per line, its number `n` in the text, from 1,
  * and the `result` to print or the `error`. */
@@ -47,7 +39,7 @@ export function convertLines(text) {
     const [value, from, to, ...rest] = line.split(/\s+/);
     try {
       if (to === undefined || rest.length) throw new Error(`not a conversion: ${line}`);
-      return [{ n: i + 1, result: format(parseValue(value) * ratio(from, to)) }];
+      return [{ n: i + 1, result: format(convert(parseValue(value), from, to)) }];
     } catch (error) {
       return [{ n: i + 1, error: error.message }];
     }

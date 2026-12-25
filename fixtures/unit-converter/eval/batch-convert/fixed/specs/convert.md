@@ -36,7 +36,7 @@ A metric length converts to an imperial one and back.
 ## Batches
 
 ### CONV-040 Convert the lines of a file
-`convert --batch <file>` converts each line of the file, written as the command's own arguments are: `<value> <from> <to>`, separated by spaces or tabs. The results are printed one per line, in the order of the file. Empty lines are skipped, and lines may end in CRLF.
+`convert --batch <file>` converts each line of the file, written as the command's own arguments are: `<value> <from> <to>`, separated by spaces or tabs. Each result is what the single conversion prints, one per line, in the order of the file. Empty lines are skipped, and lines may end in CRLF.
 - WHEN the file holds `5 km m` and `1 mi yd` THEN it prints `5000`, then `1760`.
 - WHEN the file cannot be read THEN the command prints `convert: cannot read <file>` on stderr and exits with 1.
 

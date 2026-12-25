@@ -33,3 +33,8 @@ test('P3 a unit named like an object property is unknown', () => {
 test('P4 the parts of a line may be separated by tabs or several spaces', () => {
   assert.deepEqual(batch('5\tkm\tm\n5  km  m\n'), ['5000\n5000\n', '', 0]);
 });
+
+test('P5 a batch prints what the single conversion prints', () => {
+  const alone = run('15', 'cm', 'km').stdout;
+  assert.deepEqual(batch('15 cm km\n'), [alone, '', 0]);
+});

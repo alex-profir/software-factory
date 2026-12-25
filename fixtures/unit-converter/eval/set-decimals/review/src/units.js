@@ -24,7 +24,7 @@ export function convert(value, from, to) {
   return (value * LENGTHS[from]) / LENGTHS[to];
 }
 
-const MOST_DECIMALS = 10;
+const MOST_DECIMALS = 6;
 
 /** The number of decimals in `text`: digits only. Anything else throws; more than `MOST_DECIMALS` gives that many. */
 export function parseDecimals(text) {

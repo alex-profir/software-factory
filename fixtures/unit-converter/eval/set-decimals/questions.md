@@ -1,7 +1,7 @@
 ## Q1 · assumption · confirmed
 touches: CONV-050
 blocks:
-More than ten decimals are printed as ten, with no message: a longer number shows only rounding noise.
+More than six decimals are printed as six, with no message: a longer number shows only rounding noise.
 answer: kept — Factory Eval, 2026-12-25
 
 ## Q2 · question · answered
