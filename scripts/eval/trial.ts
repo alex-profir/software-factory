@@ -2,7 +2,8 @@
  *
  * `fixtures/unit-converter/eval/<key>/` holds, per ticket: the approved plan (`plan.md`, `questions.md` when it cites
  * any) and the spec section it adds (`spec.md`, appended to specs/convert.md), which make the build's start state;
- * `fixed/` and `review/`, overlays of the files a correct build changes, `review/` with planted problems; the hidden
+ * `parked/`, for some keys: the same three files with the plan parked on an open question, and the spec silent on what
+ * it asks, for the `answer` stage; `fixed/` and `review/`, overlays of the files a correct build changes, `review/` with planted problems; the hidden
  * tests (`acceptance.test.js`, `review.test.js`); and `answer-key.json`, naming each planted problem's test. A key
  * may also have its own `asf.config.yaml`, which replaces the project's on main in the build stage (a small context
  * window, say). */
@@ -64,10 +65,26 @@ export function hiddenResults(dir: string, testFile: string): Record<string, boo
   return hiddenRun(dir, testFile).results;
 }
 
-export type Stage = 'build' | 'review' | 'e2e';
+export type Stage = 'build' | 'review' | 'e2e' | 'answer';
 
 /** The status a stage's session must leave the plan in; null: the run's own end. */
-export const END_STATUS: Record<Stage, string | null> = { build: 'review', review: 'ready', e2e: null };
+export const END_STATUS: Record<Stage, string | null> = { build: 'review', review: 'ready', e2e: null, answer: null };
+
+/** What the owner says in the `answer` stage, per key with a `parked/` start state: a plain request, naming no next step. */
+const REQUESTS: Record<string, string> = {
+  'list-units': 'Answer the open question of list-units: metric first.',
+};
+
+export function ownerRequest(key: string): string {
+  const text = REQUESTS[key];
+  if (text === undefined) throw new Error(`no owner's request for ${key}`);
+  return text;
+}
+
+/** Whether `stage` has a start state for `key`. */
+export function hasStage(stage: Stage, key: string): boolean {
+  return stage !== 'answer' || key in REQUESTS;
+}
 
 function git(cwd: string, ...args: string[]): string {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -78,11 +95,12 @@ function git(cwd: string, ...args: string[]): string {
 /** A scratch fixture repo in `dir` with `key`'s work approved on `feat/<key>`, pushed to origin, and main checked
  * out (as an approved key is left for the runner). `build` and `e2e` start there: the spec section appended to the
  * end of specs/convert.md and the plan (and questions) in work/<key>/, one commit `<key>: draft and approve`.
- * `review` adds a second commit `<key>: build` holding the frozen diff, the overlay `review/`. The hidden tests, the
+ * `answer` starts from `parked/` instead: approved, then parked on its question. `review` adds a second commit `<key>: build` holding the frozen diff, the overlay `review/`. The hidden tests, the
  * answer key and `fixed/` are never copied in. */
 export function prepareTrial(stage: Stage, key: string, dir: string): { repo: string; branch: string } {
   const { repo } = makeFixtureRepo(dir);
   const at = path.join(EVAL, key);
+  const start = stage === 'answer' ? path.join(at, 'parked') : at;
   const branch = `feat/${key}`;
   const config = path.join(at, 'asf.config.yaml');
   if (stage === 'build' && fs.existsSync(config)) {
@@ -94,10 +112,10 @@ export function prepareTrial(stage: Stage, key: string, dir: string): { repo: st
   }
   git(repo, 'switch', '-c', branch, 'main');
   const spec = path.join(repo, 'specs', 'convert.md');
-  fs.writeFileSync(spec, fs.readFileSync(spec, 'utf8').replace(/\n*$/, '\n') + fs.readFileSync(path.join(at, 'spec.md'), 'utf8'));
+  fs.writeFileSync(spec, fs.readFileSync(spec, 'utf8').replace(/\n*$/, '\n') + fs.readFileSync(path.join(start, 'spec.md'), 'utf8'));
   fs.mkdirSync(path.join(repo, 'work', key), { recursive: true });
   for (const file of ['plan.md', 'questions.md']) {
-    if (fs.existsSync(path.join(at, file))) fs.copyFileSync(path.join(at, file), path.join(repo, 'work', key, file));
+    if (fs.existsSync(path.join(start, file))) fs.copyFileSync(path.join(start, file), path.join(repo, 'work', key, file));
   }
   git(repo, 'add', '-A');
   git(repo, 'commit', '-m', `${key}: draft and approve`);
