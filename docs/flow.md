@@ -19,9 +19,9 @@ Neither a spec nor a ticket is needed first. If the project has a ticket tracker
 
 **Plan.** On a new branch, it writes the change to the spec and a `plan.md` with the tasks, the risk and the reasons for it. With [specs off](setup.md#specs-on-or-off), the plan's *Done means* list takes the place of the spec.
 
-**Questions.** What is unclear is asked in one batch. A choice that is easy to undo is not asked: it is recorded as an assumption for you to confirm. What cannot be settled yet waits on [the board](board.md), or for `asf:answer`.
+**Questions.** What is unclear is asked in one batch. A choice that is easy to undo is not asked: it is recorded as an assumption for you to confirm. What cannot be settled yet waits on [the board](board.md), or for `asf:answer`, also while the work is being built. Once you have answered, `asf:answer` pushes and starts the work it freed; say "just record it" to hold that back.
 
-**Approval.** You see the spec change, the tasks, the risk and the assumptions on one screen, and nothing is built until you approve. Small work skips this by default: at most 3 tasks, no open questions and no new requirements. Set `gates.approval: always` to approve that too.
+**Approval.** You see the spec change, the tasks, the risk and the assumptions on one screen, and nothing is built until you approve. Your approval starts the build. Small work skips this by default: at most 3 tasks, no open questions and no new requirements. Set `gates.approval: always` to approve that too.
 
 ## 2. Build
 

@@ -51,7 +51,7 @@ You talk to it through skills. Only `asf:start-ticket` is needed to begin: a spe
 | `asf:create-ticket` | Write a ticket for later, or split a large spec into several |
 | `asf:pickup` | Continue work that an earlier session started |
 | `asf:dispatch` | Build approved work unattended, for example overnight |
-| `asf:answer` | Answer the questions that work is waiting on |
+| `asf:answer` | Answer the questions that work is waiting on, and set it going again |
 | `asf:inspect` | Review a branch or a pull request |
 
 To see what a ticket turns into, follow this sample: the [ticket](fixtures/unit-converter/tickets/add-temperature-units.md), its [requirements](fixtures/unit-converter/eval/add-temperature-units/spec.md), the [plan](fixtures/unit-converter/eval/add-temperature-units/plan.md) and the [questions it asked](fixtures/unit-converter/eval/add-temperature-units/questions.md). It comes from the project the evals and the demo use. To watch that project being built on the board, with scripted sessions in place of Claude, clone this repo and run `pnpm install && pnpm demo`.
