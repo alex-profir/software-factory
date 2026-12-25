@@ -132,6 +132,24 @@ describe('gate', () => {
     expect(md).toContain('- fail · left files · ok.txt\n');
   });
 
+  it('untracked files alone are refused as untracked, with no advice to stash them', () => {
+    branch('true');
+    write(root, 'notes.md', 'mine\n');
+    write(root, 'work/K-1/handoff.md', 'the work folder does not count\n');
+    const r = asf(root, ['gate', 'K-1']);
+    expect([r.code, r.stderr]).toEqual([2, 'asf: gate refused: untracked files outside work/K-1: notes.md; commit the ones '
+      + 'this work made, and if the rest are not part of it, move the branch to a worktree: the gate tests commits\n']);
+  });
+
+  it('a tracked change beside an untracked file is refused as uncommitted changes', () => {
+    branch('true');
+    write(root, 'notes.md', 'mine\n');
+    write(root, 'asf.config.yaml', 'version: 1\n');
+    const r = asf(root, ['gate', 'K-1']);
+    expect([r.code, r.stderr]).toEqual([2, 'asf: gate refused: uncommitted changes outside work/K-1: asf.config.yaml, notes.md; '
+      + 'commit them, or stash them with git stash -u, first: the gate tests commits\n']);
+  });
+
   it('gates.log is committed even when logs are ignored', () => {
     branch('test -f ok.txt');
     write(root, '.gitignore', '*.log\n');

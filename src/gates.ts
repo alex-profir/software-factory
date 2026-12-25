@@ -27,12 +27,20 @@ export interface Gate {
   lines: string[];
 }
 
-/** Paths outside `exclude` that differ from `since` (HEAD when absent) in the working tree, untracked included. */
-export function changedOutside(repo: string, exclude: string | null, since?: string): string[] {
+/** Paths outside `exclude` that differ from `since` in the working tree: the tracked ones, and the untracked. */
+function changes(repo: string, exclude: string | null, since: string): { tracked: string[]; untracked: string[] } {
   const spec = exclude === null ? ['.'] : ['.', `:(exclude)${exclude}`];
-  const tracked = git(['diff', '-z', '--no-renames', '--name-only', since ?? 'HEAD', '--', ...spec], repo);
-  const untracked = git(['ls-files', '-z', '--others', '--exclude-standard', '--', ...spec], repo);
-  return [...new Set((tracked + '\0' + untracked).split('\0').filter(Boolean))].sort();
+  const paths = (args: string[]) => git([...args, '--', ...spec], repo).split('\0').filter(Boolean);
+  return {
+    tracked: paths(['diff', '-z', '--no-renames', '--name-only', since]),
+    untracked: paths(['ls-files', '-z', '--others', '--exclude-standard']),
+  };
+}
+
+/** Paths outside `exclude` that differ from `since` (HEAD when absent) in the working tree, untracked included. */
+export function changedOutside(repo: string, exclude: string | null, since = 'HEAD'): string[] {
+  const { tracked, untracked } = changes(repo, exclude, since);
+  return [...new Set([...tracked, ...untracked])].sort();
 }
 
 /** '' when a pass on `commit` still holds; else why not. */
@@ -104,10 +112,14 @@ async function run(p: Project, cfg: Config, key: string, now: Date, base: string
   const branch = parsePlan(plan).header.branch ?? '';
   if (current !== branch) throw new GateRefused(`${branch} is not checked out here (on ${current || 'a detached HEAD'})`);
   const exclude = gateExclude(p, key);
-  const dirty = changedOutside(p.repo, exclude);
-  if (dirty.length) {
-    throw new GateRefused(`uncommitted changes outside ${shown}: ${dirty.join(', ')}; commit them, or stash them `
-      + 'with git stash -u, first: the gate tests commits');
+  const { tracked, untracked } = changes(p.repo, exclude, 'HEAD');
+  if (tracked.length) {
+    throw new GateRefused(`uncommitted changes outside ${shown}: ${[...tracked, ...untracked].sort().join(', ')}; `
+      + 'commit them, or stash them with git stash -u, first: the gate tests commits');
+  }
+  if (untracked.length) { // maybe the owner's own: never advise a stash
+    throw new GateRefused(`untracked files outside ${shown}: ${untracked.join(', ')}; commit the ones this work made, and if `
+      + 'the rest are not part of it, move the branch to a worktree: the gate tests commits');
   }
 
   const commit = git(['rev-parse', 'HEAD'], p.repo);

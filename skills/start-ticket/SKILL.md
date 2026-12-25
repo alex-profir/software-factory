@@ -35,10 +35,13 @@ Take one piece of work from a ticket to an approved draft, then build it. Phases
 
 ## 2. Draft
 
-- Workspace project: no branch is created and no checkout is touched, whatever is checked out. Still compute the branch name below with the repo's `git.branch` and write it in the plan's `branch:` line; the runner creates the branch from the repo's base when it first builds the key. Skip the `git switch`/worktree lines below. Spec and work files are edited in the home as in any private project.
+- Workspace project: no branch is created and no checkout is touched, whatever is checked out. Still compute the branch name below with the repo's `git.branch` and write it in the plan's `branch:` line; the runner creates the branch from the repo's base when it first builds the key. Skip the `git switch` and worktree lines below. Spec and work files are edited in the home as in any private project.
 - Branch name: the `git.branch` template with `{type}` = `fix` for a bug, `chore` for a technical task, else `feat`; `{key}`; `{slug}` = the title as lowercase words joined by hyphens, at most 30 characters. When the key is itself a slug (`tickets.provider: none`), drop the `-{slug}` part: `feat/add-subtract`.
 - Create it from the base: `git switch -c <branch> <git.base>`. With an `origin` remote, `git fetch origin <git.base>` first and start from `origin/<git.base>` with `--no-track`.
-- Work in the current checkout. A worktree only if the owner asks: `git worktree add <loop.worktrees with {repo} = the repo folder's name>/<key> -b <branch> <start point>`, then work there.
+- Work in the current checkout, except in these two cases, which get a worktree:
+  - the owner asks for one;
+  - `store` is `committed` and the checkout holds untracked files that are not this work's: `git -C <repo root> ls-files --others --exclude-standard -- . ':(exclude)<work>/<key>'` prints anything. The final gates refuse to run beside them, and they are the owner's: never stash, move, delete or commit them. Say why in one line, naming the files.
+- The worktree: from the repo root, `git worktree add <loop.worktrees with {repo} = the repo folder's name>/<key> --no-track -b <branch> <start point>` in place of `git switch -c`. Then work there for the rest of the flow: run `asf where --json` again in it, since `<work>` and `<specs>` are now its own folders, and install the project's dependencies before the first task. `asf.config.local.yaml` is read from the main checkout, so copy nothing.
 
 **Specs off** (`specs` is `null`): skip **Specs.** below and edit no spec; the branch is still created as above, except in a workspace project, where no branch is made at draft. The plan is written as for *Work with no requirements* below, every answer that settles behaviour goes into `## Done means` and the tasks, and the approval screen shows the `## Done means` lines in place of requirements (*Specs off* in `rules.md`).
 

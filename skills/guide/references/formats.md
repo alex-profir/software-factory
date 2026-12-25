@@ -233,8 +233,8 @@ A `## Review` section, last and only when needed, lists review findings still op
 | `approved` | the owner approved the draft; it may be built | the owner, through the skill |
 | `building` | sessions are working through the tasks | the first build session |
 | `parked` | every task that can be done is done; the rest wait on open questions. No review, no PR | the session that runs out of unblocked tasks |
-| `review` | every task ticked, reviewers running | the build session |
-| `ready` | review finished; the gate decides whether it may finish | the review session |
+| `review` | every task ticked; the final gates run, then the reviewers | the build session |
+| `ready` | review finished; a fresh gate pass lets it finish, and the gate runs again only when a fix made the pass stale | the review session |
 | `done` | gate passed on the code, report written, PR open, everything in "Done means" delivered | the finishing session |
 | `partial` | as `done`, but the owner moved part of the work elsewhere | the finishing session |
 

@@ -39,7 +39,7 @@ Set up asf in the current git repository, or in a new one.
   - `Makefile` targets such as `lint`, `check`, `test`, `build` (`make <target>`);
   - `composer.json` scripts (`composer <script>`);
   - `pyproject.toml` tools: pytest → `python3 -m pytest`, ruff → `ruff check .`, mypy → `mypy .`.
-- Sort them: fast checks (lint, typecheck, quick tests) go in `every`, run after each task; the full test suite and the build go in `final`, which `asf gate` runs once the review is done.
+- Sort them: fast checks (lint, typecheck, quick tests) go in `every`, run after each task; the full test suite and the build go in `final`, which `asf gate` runs when the last task is done, and again after a review that led to fixes.
 
 ## 3. Ask, in one batch
 
