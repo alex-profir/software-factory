@@ -309,7 +309,7 @@ function sessionStart(e: RunEvent, start: number, retry: boolean): Event {
     { ref: `run#${start}`, source: 'runner', data: { n: e.n ?? null, start, retry } });
 }
 
-/** A session_start and a session_end event per session, plus wait and outcome events, from the runner's log.
+/** A session_start and a session_end event per session, plus wait, merge and outcome events, from the runner's log.
  * A session is named by its session_start's place in the log (`start` in `data`, and the `run#<start>` ref),
  * since its number starts again at 1 each run. A session_start with the number of the one before it, after a
  * wait, is that session tried again (`retry`). The end carries the session's minutes, cost and tail in `data`. */
@@ -332,6 +332,9 @@ export function runnerEvents(events: RunEvent[]): Event[] {
       out.push(ev(String(e.at ?? ''), 'answered', `${String(e.id ?? '')} answered on the board`, { source: 'runner' }));
     } else if (e.kind === 'run_started' && e.source === 'board') {
       out.push(ev(String(e.at ?? ''), 'started', 'run started from the board', { source: 'runner' }));
+    } else if (e.kind === 'merge') {
+      const text = String(e.text ?? '');
+      out.push(ev(String(e.at ?? ''), 'merge', text.charAt(0).toUpperCase() + text.slice(1), { source: 'runner' }));
     } else if (e.kind === 'outcome') {
       waited = false;
       out.push(ev(String(e.at ?? ''), 'outcome', `Run ended: ${e.result ?? ''}`,

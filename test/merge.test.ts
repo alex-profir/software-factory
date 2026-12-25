@@ -6,9 +6,11 @@ import { runGate } from '../src/gates.ts';
 import { link } from '../src/home.ts';
 import { type MergeOptions, mergeKey, mergeLine, mergeSummary, readRating } from '../src/merge/merge.ts';
 import { type Facts, against } from '../src/merge/verdict.ts';
+import { run } from '../src/runner.ts';
 import { type SessionSpec, claudeArgs } from '../src/session.ts';
 import { baseConfig, findProject } from '../src/store.ts';
-import { REPO, commit, git, makeRepo, tmpdir, write } from './helpers.ts';
+import { fakeSessions } from './fake-session.ts';
+import { REPO, asf, commit, git, makeRepo, tmpdir, write } from './helpers.ts';
 
 const HEAD = 'a'.repeat(40);
 const PR = { open: true, draft: false, base: 'main', head: HEAD, conflict: false, checks: [{ name: 'test', state: 'pass' as const }] };
@@ -295,6 +297,41 @@ describe('asf merge on a project with a stand-in for GitHub', () => {
     expect(record()).toBe(before);
     git(origin, 'update-ref', 'refs/heads/main', git(root, 'rev-parse', 'main'));
     expect((await mergeKey(p, KEY, opts)).merged).toBe(true);
+  });
+
+  test('a run merges the work it finished, by its own gate', async () => {
+    write(root, 'asf.config.yaml', config('auto', 'loop:\n  worktrees: ../wt\n'));
+    commit(root, 'Add config');
+    git(root, 'push', '-q', 'origin', 'main');
+    git(root, 'switch', '-qc', BRANCH);
+    write(root, `work/${KEY}/plan.md`, plan.replace('status: done', 'status: ready'));
+    write(root, 'new.ts', 'export {};\n');
+    commit(root, 'Build it');
+    write(root, `work/${KEY}/review-1.md`, clean());
+    commit(root, 'Finish the review');
+    git(root, 'switch', '-q', 'main');
+    const finish = (cwd: string) => {
+      write(cwd, `work/${KEY}/plan.md`, plan);
+      commit(cwd, 'Add the report');
+      git(cwd, 'push', '-q', 'origin', BRANCH);
+      openPr(host, BRANCH, 'Work', git(cwd, 'rev-parse', 'HEAD'));
+      setChecks(host, 1, 'pass');
+    };
+    const work = fakeSessions([{}, { run: finish }], KEY, (cwd) => path.join(cwd, 'work', KEY, 'plan.md'));
+    let text = '';
+    const env = { ...opts.env, CLAUDE_CONFIG_DIR: tmpdir(), ANTHROPIC_API_KEY: undefined } as NodeJS.ProcessEnv;
+    const [o] = await run(findProject(root), [KEY], { env, claudeBin: '/usr/bin/true', clock: opts.clock, sleep: opts.sleep,
+      out: (t) => { text += t; }, start: (spec) => (spec.tools ? opts : work).start(spec) });
+    expect([o.result, o.sessions, pr().state]).toEqual(['done', 2, 'MERGED']);
+    expect(o.merge).toBe(`merged ${pr().headRefOid.slice(0, 7)} (rating it cost $0.25)`);
+    expect(text).toContain(`\n  ${o.merge}\n`);
+  });
+
+  test('a run session cannot merge by itself', async () => {
+    await finished();
+    const r = asf(root, ['merge', KEY], { ...opts.env, ASF_UNATTENDED: '1' } as Record<string, string>);
+    expect([r.code, r.stderr]).toEqual([2, 'asf: a run session does not merge; the runner decides when the work is done\n']);
+    expect(pr().state).toBe('OPEN');
   });
 
   test('a base that is failing stops the merge', async () => {
