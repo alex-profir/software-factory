@@ -8805,12 +8805,12 @@ function baseConfig(p) {
     throw e;
   }
 }
-function originConfig(p) {
+function originConfig(p, fetch = true) {
   const { cfg } = baseConfig(p);
   if (p.kind === "private") return cfg;
   const base2 = String(get(cfg, "git.base"));
   try {
-    git(["fetch", "-q", "origin", `+refs/heads/${base2}:refs/remotes/origin/${base2}`], p.repo);
+    if (fetch) git(["fetch", "-q", "origin", `+refs/heads/${base2}:refs/remotes/origin/${base2}`], p.repo);
     return configAt(p, `refs/remotes/origin/${base2}`, `origin/${base2}`);
   } catch (e) {
     if (e instanceof ConfigError) throw new GateRefused(`cannot read the base config: ${e.message}`);
@@ -10332,6 +10332,7 @@ function against(f) {
 var RATER = { model: "opus", effort: "medium" };
 var POLL_S = 20;
 var PUSH_SEEN_MS = 9e4;
+var PUSH_MS = 5 * 6e4;
 var CATCH_UPS = 2;
 var WAIT_MS = 30 * 6e4;
 var OWNED = [
@@ -10406,7 +10407,9 @@ var Merge = class {
   p;
   key;
   o;
+  /** read again with the facts: the owner may change it while this waits */
   cfg;
+  mode;
   base;
   baseRef;
   /** when the checks have had long enough */
@@ -10418,11 +10421,12 @@ var Merge = class {
   sessions = 0;
   rated = null;
   gated;
-  constructor(p, key, o, cfg) {
+  constructor(p, key, o, cfg, mode) {
     this.p = p;
     this.key = key;
     this.o = o;
     this.cfg = cfg;
+    this.mode = mode;
     this.base = String(get(cfg, "git.base"));
     this.baseRef = `refs/remotes/origin/${this.base}`;
     this.gated = o.gated;
@@ -10453,6 +10457,20 @@ var Merge = class {
       return otherwise;
     }
   }
+  /** Take the config as the base has it now; why that stops the merge goes in `unread`. */
+  refresh(unread) {
+    try {
+      this.cfg = originConfig(findProject(this.p.repo, this.o.env), false);
+    } catch (e) {
+      if (!(e instanceof GateRefused || e instanceof ConfigError || e instanceof NotSetUp)) throw e;
+      unread.push(e.message);
+      return;
+    }
+    const mode = setting(this.cfg, "gates.merge", "person");
+    if (this.mode === "auto" && mode !== "auto" && !this.o.dryRun) unread.push(`gates.merge is now ${mode}`);
+    const base2 = String(get(this.cfg, "git.base"));
+    if (base2 !== this.base) unread.push(`git.base is now ${base2}`);
+  }
   /** The facts as they are now. The risk is not rated here. */
   facts() {
     const { p, key } = this;
@@ -10462,6 +10480,7 @@ var Merge = class {
     const folder = workFolder(p, key);
     const exclude2 = gateExclude(p, key);
     this.read(unread, `origin's ${this.base}`, "", () => git(["fetch", "-q", "origin", `+refs/heads/${this.base}:${this.baseRef}`], repo));
+    this.refresh(unread);
     const on = git(["branch", "--show-current"], repo);
     if (on !== plan.branch) unread.push(`${plan.branch} is not checked out here (on ${on || "a detached HEAD"})`);
     if (git(["status", "--porcelain"], repo)) unread.push("its checkout has uncommitted changes");
@@ -10662,21 +10681,30 @@ var Merge = class {
       const g = await runGate(p, this.cfg, key, o.clock(), `origin/${this.base} @ ${git(["rev-parse", "--short", this.baseRef], repo)}`, o.signal);
       if (!g.passed || g.empty) return undo(`the final gates fail with the newest ${this.base}`);
       this.gated = g.commit;
-      git(["push", "-q", "origin", `HEAD:refs/heads/${this.plan.branch}`], repo, true, { env: { ...o.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 6e4 });
     } catch (e) {
-      if (e instanceof GateStopped) {
-        undo("");
-        throw new Stopped();
-      }
-      if (e instanceof GateRefused) return undo(`the final gates could not run: ${e.message}`);
-      if (e instanceof GitError) return undo(`the push failed: ${why(e)}`);
-      throw e;
+      const no = undo(`the final gates could not run: ${why(e)}`);
+      if (e instanceof GateStopped) throw new Stopped();
+      return no;
     }
+    const failed2 = this.push();
+    if (failed2) return undo(`the push failed: ${failed2}`);
     this.pushed();
     return "";
   }
-  async run(mode) {
-    const { o } = this;
+  /** Pushes the branch; why it failed, or ''. */
+  push() {
+    const { repo } = this.p;
+    const to = `refs/heads/${this.plan.branch}`;
+    const over = { env: { ...this.o.env, GIT_TERMINAL_PROMPT: "0" }, timeout: PUSH_MS };
+    try {
+      git(["push", "-q", "origin", `HEAD:${to}`], repo, true, over);
+      return "";
+    } catch (e) {
+      return git(["ls-remote", "origin", to], repo, false, over).startsWith(this.head()) ? "" : why(e);
+    }
+  }
+  async run() {
+    const { o, mode } = this;
     const act = mode === "auto" && !o.dryRun;
     let f;
     const end = (reasons, merged = false) => ({
@@ -10762,7 +10790,7 @@ async function mergeKey(p, key, o) {
 }
 async function decide(p, key, o, cfg, mode, left) {
   const lock = path18.join(resolvePath(git(["rev-parse", "--path-format=absolute", "--git-common-dir"], p.repo)), "asf-merge.pid");
-  const m = new Merge(p, key, o, cfg);
+  const m = new Merge(p, key, o, cfg, mode);
   const stopped = (reason) => ({ ...left(mode, reason), costUsd: m.cost });
   let held = false;
   try {
@@ -10771,12 +10799,10 @@ async function decide(p, key, o, cfg, mode, left) {
       await m.pause();
     }
     m.pushed();
-    return await m.run(mode);
+    return await m.run();
   } catch (e) {
     if (e instanceof Stopped) return stopped("stopped before it was decided");
-    if (e instanceof GitError) return stopped(`git failed: ${why(e)}`);
-    if (e instanceof GateRefused) return stopped(e.message);
-    throw e;
+    return stopped(`the merge check failed: ${why(e)}`);
   } finally {
     if (held) fs15.rmSync(lock, { force: true });
   }

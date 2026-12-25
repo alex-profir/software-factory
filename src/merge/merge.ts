@@ -6,8 +6,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type Config, get, setting } from '../config.ts';
-import { GateRefused, GateStopped } from '../errors.ts';
+import { type Config, ConfigError, get, setting } from '../config.ts';
+import { GateRefused, GateStopped, NotSetUp } from '../errors.ts';
 import { runGate, staleReason, status as gateStatus, record as gateRecord } from '../gates.ts';
 import { GitError, git, resolvePath, why as whyGit, worktrees } from '../git.ts';
 import { referencesDir } from '../kit.ts';
@@ -15,7 +15,7 @@ import { inHistory } from '../route.ts';
 import { lockPid } from '../runner/locks.ts';
 import type { StartSession } from '../session.ts';
 import { isoLocal, runsDir } from '../status.ts';
-import { type Project, baseConfig, gateExclude, originConfig, workFolder, writeRecord } from '../store.ts';
+import { type Project, baseConfig, findProject, gateExclude, originConfig, workFolder, writeRecord } from '../store.ts';
 import { isUnsettled, parsePlan, parseQuestions, parseReview } from '../work.ts';
 import { HostError, type Pull, commitChecks, mergePull, pull, underWay } from './github.ts';
 import { type Check, type Facts, against } from './verdict.ts';
@@ -24,6 +24,8 @@ const RATER = { model: 'opus', effort: 'medium' };
 const POLL_S = 20;
 /** How long a push may take to show on the PR. */
 const PUSH_SEEN_MS = 90_000;
+/** How long a push may take, the repo's own pre-push hook included. */
+const PUSH_MS = 5 * 60_000;
 /** How often a base that moved is brought in before the work is left to the owner. */
 const CATCH_UPS = 2;
 /** How long GitHub's checks may take, from the start and again from each push. */
@@ -117,7 +119,9 @@ class Merge {
   p: Project;
   key: string;
   o: MergeOptions;
+  /** read again with the facts: the owner may change it while this waits */
   cfg: Config;
+  mode: string;
   base: string;
   baseRef: string;
   /** when the checks have had long enough */
@@ -130,11 +134,12 @@ class Merge {
   rated: { patch: string; risk: string | null } | null = null;
   gated: string | null | undefined;
 
-  constructor(p: Project, key: string, o: MergeOptions, cfg: Config) {
+  constructor(p: Project, key: string, o: MergeOptions, cfg: Config, mode: string) {
     this.p = p;
     this.key = key;
     this.o = o;
     this.cfg = cfg;
+    this.mode = mode;
     this.base = String(get(cfg, 'git.base'));
     this.baseRef = `refs/remotes/origin/${this.base}`;
     this.gated = o.gated;
@@ -171,6 +176,21 @@ class Merge {
     }
   }
 
+  /** Take the config as the base has it now; why that stops the merge goes in `unread`. */
+  refresh(unread: string[]): void {
+    try {
+      this.cfg = originConfig(findProject(this.p.repo, this.o.env as NodeJS.ProcessEnv), false);
+    } catch (e) {
+      if (!(e instanceof GateRefused || e instanceof ConfigError || e instanceof NotSetUp)) throw e;
+      unread.push(e.message);
+      return;
+    }
+    const mode = setting(this.cfg, 'gates.merge', 'person');
+    if (this.mode === 'auto' && mode !== 'auto' && !this.o.dryRun) unread.push(`gates.merge is now ${mode}`);
+    const base = String(get(this.cfg, 'git.base'));
+    if (base !== this.base) unread.push(`git.base is now ${base}`);
+  }
+
   /** The facts as they are now. The risk is not rated here. */
   facts(): Gathered {
     const { p, key } = this;
@@ -180,6 +200,7 @@ class Merge {
     const folder = workFolder(p, key);
     const exclude = gateExclude(p, key);
     this.read(unread, `origin's ${this.base}`, '', () => git(['fetch', '-q', 'origin', `+refs/heads/${this.base}:${this.baseRef}`], repo));
+    this.refresh(unread);
     const on = git(['branch', '--show-current'], repo);
     if (on !== plan.branch) unread.push(`${plan.branch} is not checked out here (on ${on || 'a detached HEAD'})`);
     if (git(['status', '--porcelain'], repo)) unread.push('its checkout has uncommitted changes');
@@ -338,22 +359,32 @@ class Merge {
       const g = await runGate(p, this.cfg, key, o.clock(), `origin/${this.base} @ ${git(['rev-parse', '--short', this.baseRef], repo)}`, o.signal);
       if (!g.passed || g.empty) return undo(`the final gates fail with the newest ${this.base}`);
       this.gated = g.commit;
-      git(['push', '-q', 'origin', `HEAD:refs/heads/${this.plan.branch}`], repo, true, { env: { ...o.env, GIT_TERMINAL_PROMPT: '0' }, timeout: 60_000 });
     } catch (e) {
-      if (e instanceof GateStopped) {
-        undo('');
-        throw new Stopped();
-      }
-      if (e instanceof GateRefused) return undo(`the final gates could not run: ${e.message}`);
-      if (e instanceof GitError) return undo(`the push failed: ${whyGit(e)}`);
-      throw e;
+      const no = undo(`the final gates could not run: ${whyGit(e)}`);
+      if (e instanceof GateStopped) throw new Stopped();
+      return no;
     }
+    const failed = this.push();
+    if (failed) return undo(`the push failed: ${failed}`);
     this.pushed();
     return '';
   }
 
-  async run(mode: string): Promise<MergeResult> {
-    const { o } = this;
+  /** Pushes the branch; why it failed, or ''. */
+  push(): string {
+    const { repo } = this.p;
+    const to = `refs/heads/${this.plan.branch}`;
+    const over = { env: { ...this.o.env, GIT_TERMINAL_PROMPT: '0' } as NodeJS.ProcessEnv, timeout: PUSH_MS };
+    try {
+      git(['push', '-q', 'origin', `HEAD:${to}`], repo, true, over);
+      return '';
+    } catch (e) { // a time-out is no GitError; and a push cut short may have arrived all the same
+      return git(['ls-remote', 'origin', to], repo, false, over).startsWith(this.head()) ? '' : whyGit(e);
+    }
+  }
+
+  async run(): Promise<MergeResult> {
+    const { o, mode } = this;
     const act = mode === 'auto' && !o.dryRun;
     let f: Gathered;
     const end = (reasons: string[], merged = false): MergeResult => ({ mode, merged, reasons, risk: this.rated?.risk ?? null,
@@ -443,7 +474,7 @@ export async function mergeKey(p: Project, key: string, o: MergeOptions): Promis
 async function decide(p: Project, key: string, o: MergeOptions, cfg: Config, mode: string,
   left: (mode: string, reason: string) => MergeResult): Promise<MergeResult> {
   const lock = path.join(resolvePath(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], p.repo)), 'asf-merge.pid');
-  const m = new Merge(p, key, o, cfg);
+  const m = new Merge(p, key, o, cfg, mode);
   const stopped = (reason: string) => ({ ...left(mode, reason), costUsd: m.cost });
   let held = false;
   try {
@@ -452,12 +483,10 @@ async function decide(p: Project, key: string, o: MergeOptions, cfg: Config, mod
       await m.pause();
     }
     m.pushed();
-    return await m.run(mode);
+    return await m.run();
   } catch (e) {
     if (e instanceof Stopped) return stopped('stopped before it was decided');
-    if (e instanceof GitError) return stopped(`git failed: ${whyGit(e)}`);
-    if (e instanceof GateRefused) return stopped(e.message);
-    throw e;
+    return stopped(`the merge check failed: ${whyGit(e)}`);
   } finally {
     if (held) fs.rmSync(lock, { force: true });
   }
