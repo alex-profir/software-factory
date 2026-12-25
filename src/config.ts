@@ -234,6 +234,10 @@ export function validate(cfg: Config, root?: string): string[] {
       problems.push(`gates.${key} must be a list of commands (got ${literal(value)})`);
     }
   }
+  const owned = gates.owner_paths;
+  if (owned !== null && owned !== undefined && !(Array.isArray(owned) && owned.every((g) => typeof g === 'string' && g))) {
+    problems.push(`gates.owner_paths must be a list of paths (got ${literal(owned)})`);
+  }
   if ('attempts' in gates && !(Number.isInteger(gates.attempts) && (gates.attempts as number) >= 1)) {
     problems.push(`gates.attempts must be a whole number, 1 or more (got ${literal(gates.attempts)})`);
   }
