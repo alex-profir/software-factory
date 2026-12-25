@@ -30,7 +30,7 @@ export interface Facts {
 }
 
 const some = (names: string[]) => names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : '');
-const named = (checks: Check[], state: Check['state']) => checks.filter((c) => c.state === state).map((c) => c.name);
+const named = (checks: Check[], state: Check['state']) => [...new Set(checks.filter((c) => c.state === state).map((c) => c.name))];
 
 /** Every reason to leave the work to the owner; [] when it may be merged. */
 export function against(f: Facts): string[] {

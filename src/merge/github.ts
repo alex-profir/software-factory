@@ -72,12 +72,24 @@ export function pull(branch: string, cwd: string, env: Record<string, string | u
     checks: checks(p.statusCheckRollup) };
 }
 
-/** The checks and commit statuses of one commit of the repo. */
+/** The workflow runs of `commit` that have not ended. A job that waits for another shows no check until it starts, so
+ * the checks alone can look finished too early. */
+export function underWay(commit: string, cwd: string, env: Record<string, string | undefined>): Check[] {
+  const all = json(['api', `repos/{owner}/{repo}/actions/runs?head_sha=${commit}&per_page=100`], cwd, env) as { workflow_runs?: unknown };
+  if (!Array.isArray(all?.workflow_runs)) throw new HostError('gh api gave no list of workflow runs');
+  return (all.workflow_runs as Record<string, unknown>[]).filter((r) => r?.status !== 'completed')
+    .map((r) => ({ name: String(r?.name ?? 'a workflow'), state: 'running' }));
+}
+
+/** The checks, commit statuses and unfinished workflow runs of one commit of the repo. */
 export function commitChecks(commit: string, cwd: string, env: Record<string, string | undefined>): Check[] {
-  const runs = json(['api', `repos/{owner}/{repo}/commits/${commit}/check-runs?per_page=100`], cwd, env) as { check_runs?: unknown };
-  const all = json(['api', `repos/{owner}/{repo}/commits/${commit}/status?per_page=100`], cwd, env) as { statuses?: unknown };
+  const runs = json(['api', `repos/{owner}/{repo}/commits/${commit}/check-runs?per_page=100`], cwd, env) as { total_count?: unknown; check_runs?: unknown };
+  const all = json(['api', `repos/{owner}/{repo}/commits/${commit}/status?per_page=100`], cwd, env) as { total_count?: unknown; statuses?: unknown };
   if (!Array.isArray(runs?.check_runs) || !Array.isArray(all?.statuses)) throw new HostError('gh api gave no list of checks');
-  return checks([...runs.check_runs, ...all.statuses]);
+  if (Number(runs.total_count) > runs.check_runs.length || Number(all.total_count) > all.statuses.length) {
+    throw new HostError('it has more checks than one page holds'); // one past the page could have failed
+  }
+  return [...checks([...runs.check_runs, ...all.statuses]), ...underWay(commit, cwd, env)];
 }
 
 /** Merges the PR at `commit` and nothing newer, by the first way the repo allows, squash first. Never bypasses a rule. */
