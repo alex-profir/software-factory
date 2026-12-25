@@ -34,6 +34,8 @@ Continue one piece of work from wherever it stopped. Phases: *build*, *review*, 
 
 **A failed final gate comes first**, at `review` and `ready`. Unattended, when the prompt says the runner's final gates failed: read `gates.log`, fix following *Building*, commit, and end the session; the runner gates again. Interactive, when `gates.md` says `result: fail`: fix it the same way and rerun `asf gate <key>`. A `fail` can be older than the code (it survives a park and an answer): read `gates.log` and the commits since its `commit:`, and fix only a failure that still holds.
 
+**A final gate still failing** when `failures:` in `gates.md` reaches `gates.attempts` (interactive): add a `question` to `questions.md` saying what fails and what would unblock it, and a task `- [ ] N. BLOCKED → Qn: make the final gates pass`. Then park.
+
 ### `draft`
 
 It needs the owner's approval first. Say so: `asf:start-ticket <key>` takes it from there. Stop and change nothing.
@@ -43,8 +45,7 @@ It needs the owner's approval first. Say so: `asf:start-ticket <key>` takes it f
 - Set `status: building` (it goes in with the first task's commit).
 - Take the lowest-numbered task that is open and not blocked, and do it following *Building*: `testing.rules`, every `gates.every` command, `gates.attempts` tries, tick, commit. Then the next.
 - An unclear point while building: ask the owner (*Asking*), or, unattended, record an `assumption` or a blocking `question` as *Unattended sessions* says.
-- **Every task ticked:** interactive runs `asf gate <key>`; unattended skips it, since the runner gates. A fail is fixed as *Building* says, then `asf gate <key>` runs again. When it passes (or unattended), remove ` · planned → <key>` from each requirement this work delivered and set `review` in that commit (`mark <IDs> built`); with no marks to remove, `review` goes in the next commit (a review fix or the `finish the review` commit). In a private project, remove no marks (`asf tidy` clears them once the PR is merged): `review` goes in the next save. Interactive, go to `review`. Unattended, end the session here, with `review` and any mark removal committed (in a private project, saved): the runner gates, and a fresh session reviews without the build's context.
-- **A final gate still failing** when `failures:` in `gates.md` reaches `gates.attempts` (interactive): add a `question` to `questions.md` saying what fails and what would unblock it, and a task `- [ ] N. BLOCKED → Qn: make the final gates pass`. Then park.
+- **Every task ticked:** remove ` · planned → <key>` from each requirement this work delivered and set `review` in that commit (`mark <IDs> built`), before any final gate: a spec edited after a pass makes the pass stale; with no marks to remove, `review` goes in the next commit (a review fix or the `finish the review` commit). In a private project, remove no marks (`asf tidy` clears them once the PR is merged): `review` goes in the next save. Interactive, go to `review`, which runs the final gates first. Unattended, end the session here, with `review` and any mark removal committed (in a private project, saved): the runner gates, and a fresh session reviews without the build's context.
 - **Only blocked tasks left.** Set `parked` in the commit that leaves only blocked tasks (a task's tick, or a blocked task with its question), never in a commit of its own. Interactive: first offer to settle the open items now. Ask them in one batch by *Asking* and write each answer as `asf:answer` does (into the spec, or with specs off `## Done means` and the tasks, or `## Decisions`), with the item `answered` and its `answer:` line, and the marker removed. Then continue with the tasks they release. Whatever stays blocked: **park**. Run `asf check`, list each open item (ID, what it blocks, the question) and stop. No review, no PR.
 
 ### `parked`
@@ -52,6 +53,8 @@ It needs the owner's approval first. Say so: `asf:start-ticket <key>` takes it f
 A task open and not blocked (after step 1): continue as `building`. Otherwise do as for *only blocked tasks left* (offer to settle the items when interactive, else list them and stop).
 
 ### `review`
+
+Interactive, before round 1 (no `review-1.md` yet): `asf gate <key> --status`. Exit 0 is a fresh pass, or no final gates to run: go on. Otherwise run `asf gate <key>`; a fail is handled as the top of this section says, and the review waits for a pass. A follow-up round needs no gate of its own: `ready` gates the fixes of every round at once. Unattended runs no gate here: the runner does.
 
 One round:
 
@@ -63,11 +66,11 @@ At `risk: high`, a round that kept a `blocker` or `should-fix`, before round `re
 
 Below `risk: high` there is one round, unless `asf config get gates.merge` prints `report` or `auto`: then a round 1 that kept a `blocker` or `should-fix` is followed by one follow-up round on its fixes, when `review.max_rounds` is 2 or more. Work is merged without the owner only when its last round kept nothing.
 
-A round that ended with a verdict and kept none, the end of round `review.max_rounds`, or below `risk: high` the end of its last round (round 1, or the follow-up round above) with its fixes made: the review is finished. Set `ready` in the commit of the round's last fix; a round with no fix commits `plan.md` alone (summary `finish the review`). Then interactive runs `asf gate <key>`: exit 0, go to *finish*; fail, fix as *Building* says and run it again. Unattended stops here: the runner gates.
+A round that ended with a verdict and kept none, the end of round `review.max_rounds`, or below `risk: high` the end of its last round (round 1, or the follow-up round above) with its fixes made: the review is finished. Set `ready` in the commit of the round's last fix; a round with no fix commits `plan.md` alone (summary `finish the review`). Then interactive goes to `ready`. Unattended stops here: the runner gates.
 
 ### `ready`
 
-The review is finished; the gate decides whether it may finish. Run `asf gate <key> --status`: exit 0 (a fresh pass, or no final gates to run), go to *finish*. Otherwise interactive runs `asf gate <key>` (a fail is fixed as above); unattended, with no failure to fix (top of this section), stops: the runner gates. When the runner's prompt says the gate passed, or that there are no final gates, go to *finish*.
+The review is finished; the gate decides whether it may finish. Run `asf gate <key> --status` first: exit 0 (a fresh pass, or no final gates to run), go to *finish* and run nothing again; that is the usual end of a review with no fix. Otherwise (a review fix made the pass stale) interactive runs `asf gate <key>` (a fail is handled as the top of this section says); unattended, with no failure to fix (top of this section), stops: the runner gates. When the runner's prompt says the gate passed, or that there are no final gates, go to *finish*.
 
 ### *Finish*
 

@@ -17,7 +17,7 @@ asf:start-ticket PROJ-123
  4 unclear points: ask in the session, in one batch; queue only what can't be settled now
  ── the owner approves the draft ──   (skipped for small work)
  5 build task by task; run the `every` gates; hand off at the context budget
- 6 reviewers routed by risk and surfaces (asf:inspect); fix what they find; `asf gate` runs the final gates (exit code is the verdict)
+ 6 `asf gate` runs the final gates (exit code is the verdict); reviewers routed by risk and surfaces (asf:inspect); fix what they find; gate again only when a fix changed something
  7 write report.md; push; open the PR linked to the ticket; update the ticket
  ── a person merges ──   (or `asf merge`, when `gates.merge` is `auto` and the work is safe to merge)
 ```
