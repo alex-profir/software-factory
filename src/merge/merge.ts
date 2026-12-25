@@ -14,10 +14,11 @@ import { referencesDir } from '../kit.ts';
 import { inHistory } from '../route.ts';
 import { lockPid } from '../runner/locks.ts';
 import type { StartSession } from '../session.ts';
+import { readHeader, readLines } from '../specs.ts';
 import { isoLocal, runsDir } from '../status.ts';
 import { type Project, baseConfig, findProject, gateExclude, originConfig, workFolder, writeRecord } from '../store.ts';
 import { isUnsettled, parsePlan, parseQuestions, parseReview } from '../work.ts';
-import { HostError, type Pull, commitChecks, mergePull, pull, underWay } from './github.ts';
+import { HostError, type Pull, commitChecks, hasQueue, mergePull, pull, underWay } from './github.ts';
 import { type Check, type Facts, against } from './verdict.ts';
 
 const RATER = { model: 'opus', effort: 'medium' };
@@ -50,6 +51,8 @@ export interface MergeOptions {
   dryRun?: boolean;
   /** the commit the caller's own gate passed on, null when that gate checked nothing; absent: gates.md is read */
   gated?: string | null;
+  /** why nothing more may start, for example a run's limit: the work is left to the owner for it, unlooked at */
+  halted?: string;
   /** the most the rating may cost; absent: no cap */
   maxUsd?: number;
 }
@@ -129,6 +132,10 @@ class Merge {
   /** the last push: at first the start, since the work was pushed just before it */
   pushedAt = 0;
   cost = 0;
+  /** the base has a merge queue: asked once */
+  queue: boolean | null = null;
+  /** the last facts, for a verdict cut short */
+  last: Gathered | null = null;
   /** rating sessions started */
   sessions = 0;
   rated: { patch: string; risk: string | null } | null = null;
@@ -241,7 +248,8 @@ class Merge {
     });
     const baseChecks = this.read<Check[]>(unread, `the checks of ${this.base}`, [], () =>
       commitChecks(git(['rev-parse', this.baseRef], repo), repo, this.o.env));
-    return { status: plan.status, planRisk: plan.risk, freshRisk: null, review, gate, head, base: this.base, upToDate, baseChecks,
+    this.queue ??= this.read(unread, `whether ${this.base} has a merge queue`, null, () => hasQueue(this.base, repo, this.o.env));
+    return this.last = { status: plan.status, planRisk: plan.risk, freshRisk: null, review, gate, head, base: this.base, upToDate, baseChecks, queue: this.queue ?? false,
       open, owned, unread, pull: found,
       pr: found && { open: found.state === 'OPEN', draft: found.isDraft, base: found.baseRefName, head: found.headRefOid,
         conflict: found.mergeable === 'CONFLICTING', checks: found.checks } };
@@ -438,19 +446,42 @@ export interface MergeRecord { at: string; key: string; mode: string; merged: bo
   pr: string | null }
 
 function recordFile(p: Project): { dir: string; file: string } {
-  const dir = runsDir(p, worktrees(resolvePath(p.repo))[0].path);
+  const main = p.kind === 'private' ? p.repo : worktrees(resolvePath(p.repo))[0].path; // a workspace folder is no git repo
+  const dir = runsDir(p, main);
   return { dir, file: path.join(dir, 'merges.jsonl') };
+}
+
+/** The PR the work's report names; null for none. */
+function reportedPr(p: Project, key: string): string | null {
+  const pr = readHeader(readLines(path.join(workFolder(p, key), 'report.md')) ?? [])[0].pr;
+  return pr && pr !== 'none' ? pr : null;
 }
 
 /** Decides on the finished work of `key`, in the checkout `p.repo`, and merges it when the project says `auto` and
  * nothing speaks against it. Records what it decided, unless it is a dry run. */
 export async function mergeKey(p: Project, key: string, o: MergeOptions): Promise<MergeResult> {
-  const left = (mode: string, ...reasons: string[]): MergeResult => ({ mode, merged: false, reasons, risk: null, commit: '', pr: null, costUsd: 0 });
+  const r = await verdict(p, key, o);
+  if (o.dryRun || (r.mode === 'person' && !r.reasons.length)) return r;
+  const { costUsd: _cost, ...rest } = r;
+  try {
+    const { dir, file } = recordFile(p);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(file, `${JSON.stringify({ at: isoLocal(o.clock()), key, ...rest } satisfies MergeRecord)}\n`, 'utf8');
+  } catch (e) { // what was decided or merged stands: a full disk must not hide it
+    o.log(`the verdict could not be recorded: ${whyGit(e)}`);
+  }
+  return r;
+}
+
+async function verdict(p: Project, key: string, o: MergeOptions): Promise<MergeResult> {
+  const left = (mode: string, ...reasons: string[]): MergeResult => ({ mode, merged: false, reasons, risk: null, commit: '',
+    pr: reasons.length ? reportedPr(p, key) : null, costUsd: 0 });
   let cfg = p.cfg;
   try {
     // before anything is fetched: a project that leaves merging to the owner costs no network and sees no error
     if (!o.dryRun) cfg = baseConfig(p).cfg;
     if (!o.dryRun && setting(cfg, 'gates.merge', 'person') === 'person') return left('person');
+    if (o.halted) return left(setting(cfg, 'gates.merge', 'person'), o.halted);
     cfg = originConfig(p);
   } catch (e) {
     if (!(e instanceof GateRefused)) throw e;
@@ -460,14 +491,7 @@ export async function mergeKey(p: Project, key: string, o: MergeOptions): Promis
   if (mode !== 'report' && mode !== 'auto' && !o.dryRun) return left('person');
   if (setting(cfg, 'git.provider', 'none') !== 'github') return left(mode, 'the project has no GitHub');
   if (!fs.existsSync(path.join(workFolder(p, key), 'plan.md'))) return left(mode, `no plan for ${key} in this checkout`);
-  const r = await decide(p, key, o, cfg, mode, left);
-  if (!o.dryRun) {
-    const { dir, file } = recordFile(p);
-    const { costUsd: _cost, ...rest } = r;
-    fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(file, `${JSON.stringify({ at: isoLocal(o.clock()), key, ...rest } satisfies MergeRecord)}\n`, 'utf8');
-  }
-  return r;
+  return decide(p, key, o, cfg, mode, left);
 }
 
 /** The verdict, and the merge, while no other merge of this repo runs: the next one sees the base this one leaves. */
@@ -475,7 +499,8 @@ async function decide(p: Project, key: string, o: MergeOptions, cfg: Config, mod
   left: (mode: string, reason: string) => MergeResult): Promise<MergeResult> {
   const lock = path.join(resolvePath(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], p.repo)), 'asf-merge.pid');
   const m = new Merge(p, key, o, cfg, mode);
-  const stopped = (reason: string) => ({ ...left(mode, reason), costUsd: m.cost });
+  const stopped = (reason: string) => ({ ...left(mode, reason), costUsd: m.cost, risk: m.rated?.risk ?? null,
+    ...(m.last && { commit: m.last.head, pr: m.last.pull?.url ?? null }) });
   let held = false;
   try {
     while (!(held = lockPid(lock))) {
@@ -499,6 +524,7 @@ function ending(r: MergeRecord, repo: string, env: MergeOptions['env']): string 
   try {
     const now = pull(r.pr, repo, env);
     if (now === null) return 'no pull request';
+    if (now.state === 'MERGED' && !r.commit) return 'you merged it';
     if (now.state === 'MERGED') return now.headRefOid === r.commit ? 'you merged it as it was' : 'you merged it after more commits';
     return now.state === 'CLOSED' ? 'you closed it' : 'still open';
   } catch (e) {

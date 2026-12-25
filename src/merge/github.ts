@@ -92,6 +92,16 @@ export function commitChecks(commit: string, cwd: string, env: Record<string, st
   return [...checks([...runs.check_runs, ...all.statuses]), ...underWay(commit, cwd, env)];
 }
 
+/** `branch` is merged into through a merge queue: `gh pr merge` would only queue the PR, and GitHub merge it later. */
+export function hasQueue(branch: string, cwd: string, env: Record<string, string | undefined>): boolean {
+  const query = 'query($owner:String!,$name:String!,$branch:String!){repository(owner:$owner,name:$name){mergeQueue(branch:$branch){id}}}';
+  const r = json(['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `branch=${branch}`, '-f', `query=${query}`], cwd, env) as
+    { data?: { repository?: { mergeQueue?: unknown } } };
+  const queue = r?.data?.repository?.mergeQueue;
+  if (queue === undefined) throw new HostError('gh api did not say whether there is a merge queue');
+  return queue !== null;
+}
+
 /** Merges the PR at `commit` and nothing newer, by the first way the repo allows, squash first. Never bypasses a rule. */
 export function mergePull(number: number, commit: string, cwd: string, env: Record<string, string | undefined>): void {
   const repo = json(['api', 'repos/{owner}/{repo}'], cwd, env) as Record<string, unknown>;

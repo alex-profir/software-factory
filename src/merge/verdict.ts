@@ -22,6 +22,8 @@ export interface Facts {
   /** the newest base is in the branch */
   upToDate: boolean;
   baseChecks: Check[];
+  /** the base is merged into through a merge queue */
+  queue: boolean;
   /** ids of open questions and unconfirmed assumptions */
   open: string[];
   /** changed files only the owner may merge */
@@ -60,6 +62,7 @@ export function against(f: Facts): string[] {
     if (running.length) out.push(`checks still running: ${some(running)}`);
   }
   if (!f.upToDate) out.push(`${f.base} has moved on since`);
+  if (f.queue) out.push(`${f.base} has a merge queue, which asf does not use`);
   const broken = named(f.baseChecks, 'fail');
   const pending = named(f.baseChecks, 'running');
   if (broken.length) out.push(`${f.base} itself is failing: ${some(broken)}`);

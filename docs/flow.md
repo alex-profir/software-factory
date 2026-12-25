@@ -77,7 +77,7 @@ The verdict is *merge* only when all of these hold:
 - The final gates passed on this code, with at least one command run.
 - The PR goes into `git.base`, holds exactly the commit that was checked, has no conflict, and has at least one GitHub check. All of them passed, within 30 minutes.
 - The branch has the newest base. If the base moved, it is brought in, and the gates and GitHub's checks run again, at most twice.
-- The base's own checks are not failing or still running, so one bad merge stops the next.
+- The base's own checks are not failing or still running, so one bad merge stops the next. A base with a merge queue is left to you.
 - No question or assumption is open.
 - The change touches no CI definition, `CODEOWNERS`, factory config or `.claude/` folder, no SQL file, nothing in a folder named `migrations`, `migration`, `migrate` or `alembic`, and none of the project's own `gates.owner_paths`. If your migrations live elsewhere, list them there.
 

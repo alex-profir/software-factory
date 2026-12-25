@@ -8008,8 +8008,8 @@ function writeInbox(runs, key, e) {
 var VERDICTS = { question: ["answered"], assumption: ["confirmed", "overturned"] };
 function usable(e, id) {
   if (e === null || typeof e !== "object") return false;
-  const { id: given, kind, verdict, way, text } = e;
-  return given === id && typeof kind === "string" && Object.hasOwn(VERDICTS, kind) && typeof verdict === "string" && VERDICTS[kind].includes(verdict) && (way === "record" || way === "apply") && typeof text === "string";
+  const { id: given, kind, verdict: verdict2, way, text } = e;
+  return given === id && typeof kind === "string" && Object.hasOwn(VERDICTS, kind) && typeof verdict2 === "string" && VERDICTS[kind].includes(verdict2) && (way === "record" || way === "apply") && typeof text === "string";
 }
 function readInbox(runs, key) {
   let names2;
@@ -10282,6 +10282,13 @@ function commitChecks(commit, cwd, env) {
   }
   return [...checks([...runs.check_runs, ...all.statuses]), ...underWay(commit, cwd, env)];
 }
+function hasQueue(branch, cwd, env) {
+  const query = "query($owner:String!,$name:String!,$branch:String!){repository(owner:$owner,name:$name){mergeQueue(branch:$branch){id}}}";
+  const r = json(["api", "graphql", "-F", "owner={owner}", "-F", "name={repo}", "-f", `branch=${branch}`, "-f", `query=${query}`], cwd, env);
+  const queue = r?.data?.repository?.mergeQueue;
+  if (queue === void 0) throw new HostError("gh api did not say whether there is a merge queue");
+  return queue !== null;
+}
 function mergePull(number, commit, cwd, env) {
   const repo = json(["api", "repos/{owner}/{repo}"], cwd, env);
   const way = [["allow_squash_merge", "--squash"], ["allow_merge_commit", "--merge"], ["allow_rebase_merge", "--rebase"]].find(([allowed]) => repo?.[allowed] === true)?.[1];
@@ -10319,6 +10326,7 @@ function against(f) {
     if (running.length) out2.push(`checks still running: ${some(running)}`);
   }
   if (!f.upToDate) out2.push(`${f.base} has moved on since`);
+  if (f.queue) out2.push(`${f.base} has a merge queue, which asf does not use`);
   const broken = named(f.baseChecks, "fail");
   const pending = named(f.baseChecks, "running");
   if (broken.length) out2.push(`${f.base} itself is failing: ${some(broken)}`);
@@ -10417,6 +10425,10 @@ var Merge = class {
   /** the last push: at first the start, since the work was pushed just before it */
   pushedAt = 0;
   cost = 0;
+  /** the base has a merge queue: asked once */
+  queue = null;
+  /** the last facts, for a verdict cut short */
+  last = null;
   /** rating sessions started */
   sessions = 0;
   rated = null;
@@ -10529,7 +10541,8 @@ var Merge = class {
       return pr;
     });
     const baseChecks = this.read(unread, `the checks of ${this.base}`, [], () => commitChecks(git(["rev-parse", this.baseRef], repo), repo, this.o.env));
-    return {
+    this.queue ??= this.read(unread, `whether ${this.base} has a merge queue`, null, () => hasQueue(this.base, repo, this.o.env));
+    return this.last = {
       status: plan.status,
       planRisk: plan.risk,
       freshRisk: null,
@@ -10539,6 +10552,7 @@ var Merge = class {
       base: this.base,
       upToDate,
       baseChecks,
+      queue: this.queue ?? false,
       open: open2,
       owned,
       unread,
@@ -10760,15 +10774,43 @@ var Merge = class {
   }
 };
 function recordFile(p) {
-  const dir = runsDir(p, worktrees(resolvePath(p.repo))[0].path);
+  const main2 = p.kind === "private" ? p.repo : worktrees(resolvePath(p.repo))[0].path;
+  const dir = runsDir(p, main2);
   return { dir, file: path18.join(dir, "merges.jsonl") };
 }
+function reportedPr(p, key) {
+  const pr = readHeader(readLines(path18.join(workFolder(p, key), "report.md")) ?? [])[0].pr;
+  return pr && pr !== "none" ? pr : null;
+}
 async function mergeKey(p, key, o) {
-  const left = (mode2, ...reasons) => ({ mode: mode2, merged: false, reasons, risk: null, commit: "", pr: null, costUsd: 0 });
+  const r = await verdict(p, key, o);
+  if (o.dryRun || r.mode === "person" && !r.reasons.length) return r;
+  const { costUsd: _cost, ...rest } = r;
+  try {
+    const { dir, file } = recordFile(p);
+    fs15.mkdirSync(dir, { recursive: true });
+    fs15.appendFileSync(file, `${JSON.stringify({ at: isoLocal(o.clock()), key, ...rest })}
+`, "utf8");
+  } catch (e) {
+    o.log(`the verdict could not be recorded: ${why(e)}`);
+  }
+  return r;
+}
+async function verdict(p, key, o) {
+  const left = (mode2, ...reasons) => ({
+    mode: mode2,
+    merged: false,
+    reasons,
+    risk: null,
+    commit: "",
+    pr: reasons.length ? reportedPr(p, key) : null,
+    costUsd: 0
+  });
   let cfg = p.cfg;
   try {
     if (!o.dryRun) cfg = baseConfig(p).cfg;
     if (!o.dryRun && setting(cfg, "gates.merge", "person") === "person") return left("person");
+    if (o.halted) return left(setting(cfg, "gates.merge", "person"), o.halted);
     cfg = originConfig(p);
   } catch (e) {
     if (!(e instanceof GateRefused)) throw e;
@@ -10778,20 +10820,17 @@ async function mergeKey(p, key, o) {
   if (mode !== "report" && mode !== "auto" && !o.dryRun) return left("person");
   if (setting(cfg, "git.provider", "none") !== "github") return left(mode, "the project has no GitHub");
   if (!fs15.existsSync(path18.join(workFolder(p, key), "plan.md"))) return left(mode, `no plan for ${key} in this checkout`);
-  const r = await decide(p, key, o, cfg, mode, left);
-  if (!o.dryRun) {
-    const { dir, file } = recordFile(p);
-    const { costUsd: _cost, ...rest } = r;
-    fs15.mkdirSync(dir, { recursive: true });
-    fs15.appendFileSync(file, `${JSON.stringify({ at: isoLocal(o.clock()), key, ...rest })}
-`, "utf8");
-  }
-  return r;
+  return decide(p, key, o, cfg, mode, left);
 }
 async function decide(p, key, o, cfg, mode, left) {
   const lock = path18.join(resolvePath(git(["rev-parse", "--path-format=absolute", "--git-common-dir"], p.repo)), "asf-merge.pid");
   const m = new Merge(p, key, o, cfg, mode);
-  const stopped = (reason) => ({ ...left(mode, reason), costUsd: m.cost });
+  const stopped = (reason) => ({
+    ...left(mode, reason),
+    costUsd: m.cost,
+    risk: m.rated?.risk ?? null,
+    ...m.last && { commit: m.last.head, pr: m.last.pull?.url ?? null }
+  });
   let held = false;
   try {
     while (!(held = lockPid(lock))) {
@@ -10813,6 +10852,7 @@ function ending(r, repo, env) {
   try {
     const now = pull(r.pr, repo, env);
     if (now === null) return "no pull request";
+    if (now.state === "MERGED" && !r.commit) return "you merged it";
     if (now.state === "MERGED") return now.headRefOid === r.commit ? "you merged it as it was" : "you merged it after more commits";
     return now.state === "CLOSED" ? "you closed it" : "still open";
   } catch (e) {
@@ -11598,20 +11638,20 @@ var Build = class {
     const e = s.end;
     const plan = this.plan();
     const changed = tripped(this.wp, this.guard, guarded(this.wp, this.key));
-    const verdict = this.judge(e, plan, changed);
-    this.record(s, verdict);
-    if (verdict === "guard") return this.fail(`${GUARD} (${changed})`);
-    if (verdict === "stopped") return null;
+    const verdict2 = this.judge(e, plan, changed);
+    this.record(s, verdict2);
+    if (verdict2 === "guard") return this.fail(`${GUARD} (${changed})`);
+    if (verdict2 === "stopped") return null;
     if (e.plugins !== null && !e.plugins.includes("asf")) return this.fail(NO_PLUGIN);
     if (e.needsAuth.length) {
       return s.onDraft ? this.finish("applied", `${e.needsAuth.join(", ")} not signed in`) : this.parkSignIn(e.needsAuth);
     }
-    if (verdict === "usage-limit" || verdict === "api-error") return this.wait(verdict, e);
-    if (verdict === "exit" && !this.settled(plan)) {
+    if (verdict2 === "usage-limit" || verdict2 === "api-error") return this.wait(verdict2, e);
+    if (verdict2 === "exit" && !this.settled(plan)) {
       const waited = e.error === "rate_limit" || OUTAGE.has(e.error ?? "") ? `${this.waits} waits used; ` : "";
       return this.fail(failed(ending2(e), e.tail, waited));
     }
-    const cut = verdict === "cut" || verdict === "budget";
+    const cut = verdict2 === "cut" || verdict2 === "budget";
     return this.applying ? this.afterApply(plan, cut) : this.afterBuild(plan, cut);
   }
   /** Run the next session to its end, and count its cost. */
@@ -11707,18 +11747,18 @@ var Build = class {
     return e.error !== null && OUTAGE.has(e.error) ? "api-error" : "exit";
   }
   /** Write the session's end to the status log and the run file. */
-  record(s, verdict) {
+  record(s, verdict2) {
     const e = s.end;
     this.repo.note(this.key, "session_end", {
       n: this.sessions,
       minutes: s.minutes,
       cost_usd: s.used,
-      end: verdict,
+      end: verdict2,
       ...e.sessionId === null ? {} : { session_id: e.sessionId },
       ...e.usage === null ? {} : { usage: e.usage },
-      ...verdict === "ok" ? {} : { tail: e.tail.slice(-20) }
+      ...verdict2 === "ok" ? {} : { tail: e.tail.slice(-20) }
     });
-    if (verdict === "ok") this.named = this.named.filter((id) => !s.given.includes(id));
+    if (verdict2 === "ok") this.named = this.named.filter((id) => !s.given.includes(id));
     const { runFile, spent: spent2 } = this.repo.shared;
     if (runFile) {
       try {
@@ -11959,10 +11999,6 @@ var Repo = class {
     const { key } = o;
     try {
       const halt = this.halt(0);
-      if (halt) {
-        if (setting(this.cfg, "gates.merge", "person") !== "person") o.merge = `left to the owner: ${halt[1]}`;
-        return;
-      }
       const cap = Math.min(settings.maxUsd || Infinity, shared.usdRun ? shared.usdRun - shared.spent : Infinity);
       const r = await mergeKey(build2.wp, key, {
         env: opts.env,
@@ -11973,6 +12009,7 @@ var Repo = class {
         signal: opts.stop,
         log: (text) => this.log(key, text),
         gated: build2.gates.passedOn,
+        ...halt ? { halted: halt[1] } : {},
         ...cap === Infinity ? {} : { maxUsd: cap }
       });
       shared.spent += r.costUsd;
@@ -13987,8 +14024,8 @@ function fileList(state, [read, names2]) {
   }
   const rounds2 = names2.map((n) => [REVIEW_FILE3.exec(n), n]).filter(([m]) => m).map(([m, n]) => [parseInt(m[1], 10), n]).sort((a, b) => a[0] - b[0]);
   for (const [, name] of rounds2) {
-    const verdict = parseReview(name, read(name) ?? "").verdict;
-    out2.push({ name, state: Object.hasOwn(VERDICT_DOT, verdict) ? VERDICT_DOT[verdict] : "grey" });
+    const verdict2 = parseReview(name, read(name) ?? "").verdict;
+    out2.push({ name, state: Object.hasOwn(VERDICT_DOT, verdict2) ? VERDICT_DOT[verdict2] : "grey" });
   }
   if (state.runner.length) out2.push({ name: RUN, state: "grey" });
   return out2;
@@ -14236,8 +14273,8 @@ async function startBoard(opts) {
     if (a.way !== "record" && a.way !== "apply") return `the board sends answers to be recorded or applied, not ${a.way}`;
     return { item, text: a.text.trim(), way: a.way };
   }
-  function writeAnswer(ctx, key, ok, verdict, now) {
-    sendAnswer(ctx.kp.repo, ctx.runs, key, ok.item, { id: ok.item.id, verdict, text: ok.text }, ok.way, now);
+  function writeAnswer(ctx, key, ok, verdict2, now) {
+    sendAnswer(ctx.kp.repo, ctx.runs, key, ok.item, { id: ok.item.id, verdict: verdict2, text: ok.text }, ok.way, now);
   }
   function takeAnswer(project2, key, text) {
     let body;
@@ -14246,18 +14283,18 @@ async function startBoard(opts) {
     } catch {
       return [400, { error: "bad request" }];
     }
-    const { id, verdict, text: said, way } = typeof body === "object" && body !== null ? body : {};
-    if (typeof id !== "string" || typeof verdict !== "string" || typeof said !== "string" || typeof way !== "string") {
+    const { id, verdict: verdict2, text: said, way } = typeof body === "object" && body !== null ? body : {};
+    if (typeof id !== "string" || typeof verdict2 !== "string" || typeof said !== "string" || typeof way !== "string") {
       return [400, { error: "bad request" }];
     }
     const entry = entryNamed(project2);
     if (entry === null) return refused(`${project2} is not a registered project`);
     const ctx = answering(entry, key);
     if (typeof ctx === "string") return refused(ctx);
-    const ok = checkAnswer(ctx, { id, verdict, text: said, way }, 0);
+    const ok = checkAnswer(ctx, { id, verdict: verdict2, text: said, way }, 0);
     if (typeof ok === "string") return refused(ok);
     prepareRuns(ctx.kp, ctx.main);
-    writeAnswer(ctx, key, ok, verdict, /* @__PURE__ */ new Date());
+    writeAnswer(ctx, key, ok, verdict2, /* @__PURE__ */ new Date());
     return [200, { ok: true, started: runFor(entry, ctx, ok.way) }];
   }
   function takeAnswers(project2, text) {

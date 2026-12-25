@@ -1,10 +1,11 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { openPr, setChecks } from '../scripts/replay/host.ts';
 import { run } from '../src/runner.ts';
 import { findProject } from '../src/store.ts';
 import { fakeSessions } from './fake-session.ts';
-import { asf, commit, git, tmpdir, write } from './helpers.ts';
+import { asf, commit, git, makeWorkspace, tmpdir, write } from './helpers.ts';
 import { BRANCH, KEY, clean, config, decide, finished, mainFiles, plan, pr, t } from './merge-project.ts';
 
 test('it waits for a running check, and merges once it passed', async () => {
@@ -79,4 +80,26 @@ test('a run session cannot merge by itself', async () => {
   const r = asf(t.root, ['merge', KEY], { ...t.opts.env, ASF_UNATTENDED: '1' } as Record<string, string>);
   expect([r.code, r.stderr]).toEqual([2, 'asf: a run session does not merge; the runner decides when the work is done\n']);
   expect(pr().state).toBe('OPEN');
+});
+
+test('a verdict cut short is recorded with its reason and its pull request', async () => {
+  await finished();
+  setChecks(t.host, 1, 'running');
+  const stop = new AbortController();
+  t.onSleep = () => stop.abort();
+  expect((await decide({ signal: stop.signal })).reasons).toEqual(['stopped before it was decided']);
+  write(t.root, `work/${KEY}/report.md`, `# ${KEY} Work\nstatus: done\nspecs:\npr: ${pr().url}\n`);
+  expect((await decide({ halted: 'loop.stop_at passed' })).pr).toBe(pr().url);
+  const file = path.join(t.root, '..', 'worktrees', 'main', '.status', 'merges.jsonl');
+  const records = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  expect(records.map((r) => [r.reasons, r.pr])).toEqual([
+    [['stopped before it was decided'], pr().url], [['loop.stop_at passed'], pr().url]]);
+});
+
+test('the summary works in the folder of a workspace project, which is no git repo', () => {
+  const tmp = tmpdir();
+  const home = path.join(tmp, 'home');
+  const { ws, dir } = makeWorkspace(tmp, home);
+  write(dir, 'runs/merges.jsonl', '{"at":"","key":"W-1","mode":"auto","merged":true,"reasons":[],"risk":"low","commit":"abcdef1234","pr":null}\n');
+  expect(asf(ws, ['merge', '--summary'], { ASF_HOME: home })).toEqual({ code: 0, stdout: 'W-1: merged abcdef1 | merged by asf\n', stderr: '' });
 });

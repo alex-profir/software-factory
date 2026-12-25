@@ -6,7 +6,7 @@
 //   pr list [--head B] [--state open|closed|merged|all] [--limit N] --json F,...
 //   pr view [<branch>|<number>|<url>] [--json F,...]
 //   pr create [--base B] [--head H] --title T (--body B | --body-file F) [--draft]
-// and what src/merge/github.ts asks: the repo, a commit's checks and workflow runs, and
+// and what src/merge/github.ts asks: the repo, its merge queue (none), a commit's checks and workflow runs, and
 //   pr merge <number> --squash --match-head-commit C
 // The base's checks are ASF_REPLAY_BASE_CHECKS (none, running, pass or fail; none when unset).
 // Anything else exits 2. In the replay the director merges, through host.ts.
@@ -142,6 +142,8 @@ if (group === 'auth' && verb === 'status' && args.length === 2) {
   const squashed = git('commit-tree', tree, '-p', base, '-m', `${pr.title} (#${pr.number})`);
   if (git('push', '-q', 'origin', `${squashed}:refs/heads/main`) === null) fail('fake gh: could not move main');
   mergePr(host(), pr.number, head);
+} else if (group === 'api' && verb === 'graphql' && args.at(-1).includes('mergeQueue')) {
+  process.stdout.write('{"data":{"repository":{"mergeQueue":null}}}\n');
 } else if (group === 'api' && args.length === 2) {
   const give = (value) => process.stdout.write(JSON.stringify(value) + '\n');
   const commit = /\/commits\/([0-9a-f]{40})\/|[?&]head_sha=([0-9a-f]{40})/.exec(verb)?.slice(1).find(Boolean);

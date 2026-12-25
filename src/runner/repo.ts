@@ -167,13 +167,10 @@ export class Repo {
     const { key } = o;
     try {
       const halt = this.halt(0);
-      if (halt) {
-        if (setting(this.cfg, 'gates.merge', 'person') !== 'person') o.merge = `left to the owner: ${halt[1]}`;
-        return;
-      }
       const cap = Math.min(settings.maxUsd || Infinity, shared.usdRun ? shared.usdRun - shared.spent : Infinity);
       const r = await mergeKey(build.wp, key, { env: opts.env, claudeBin: this.claudeBin, start: opts.start, clock: opts.clock,
         sleep: opts.sleep, signal: opts.stop, log: (text) => this.log(key, text), gated: build.gates.passedOn,
+        ...(halt ? { halted: halt[1] } : {}),
         ...(cap === Infinity ? {} : { maxUsd: cap }) });
       shared.spent += r.costUsd;
       o.costUsd += r.costUsd;
