@@ -9401,11 +9401,17 @@ function runCommand(cmd, cwd, limitMs, signal) {
 var LOG_TAIL = 400;
 var NONE_LINE = "None: gates.final is empty in the base config, so nothing was run.";
 var SHALLOW = "cannot verify: shallow clone; fetch full history";
-function changedOutside(repo, exclude2, since) {
+function changes(repo, exclude2, since) {
   const spec = exclude2 === null ? ["."] : [".", `:(exclude)${exclude2}`];
-  const tracked = git(["diff", "-z", "--no-renames", "--name-only", since ?? "HEAD", "--", ...spec], repo);
-  const untracked = git(["ls-files", "-z", "--others", "--exclude-standard", "--", ...spec], repo);
-  return [...new Set((tracked + "\0" + untracked).split("\0").filter(Boolean))].sort();
+  const paths = (args) => git([...args, "--", ...spec], repo).split("\0").filter(Boolean);
+  return {
+    tracked: paths(["diff", "-z", "--no-renames", "--name-only", since]),
+    untracked: paths(["ls-files", "-z", "--others", "--exclude-standard"])
+  };
+}
+function changedOutside(repo, exclude2, since = "HEAD") {
+  const { tracked, untracked } = changes(repo, exclude2, since);
+  return [.../* @__PURE__ */ new Set([...tracked, ...untracked])].sort();
 }
 function staleReason(repo, exclude2, commit) {
   const short = commit.slice(0, 7);
@@ -9458,9 +9464,12 @@ async function run(p, cfg, key, now, base2, stop) {
   const branch = parsePlan(plan).header.branch ?? "";
   if (current !== branch) throw new GateRefused(`${branch} is not checked out here (on ${current || "a detached HEAD"})`);
   const exclude2 = gateExclude(p, key);
-  const dirty2 = changedOutside(p.repo, exclude2);
-  if (dirty2.length) {
-    throw new GateRefused(`uncommitted changes outside ${shown3}: ${dirty2.join(", ")}; commit them, or stash them with git stash -u, first: the gate tests commits`);
+  const { tracked, untracked } = changes(p.repo, exclude2, "HEAD");
+  if (tracked.length) {
+    throw new GateRefused(`uncommitted changes outside ${shown3}: ${[...tracked, ...untracked].sort().join(", ")}; commit them, or stash them with git stash -u, first: the gate tests commits`);
+  }
+  if (untracked.length) {
+    throw new GateRefused(`untracked files outside ${shown3}: ${untracked.join(", ")}; commit the ones this work made, and if the rest are not part of it, move the branch to a worktree: the gate tests commits`);
   }
   const commit = git(["rev-parse", "HEAD"], p.repo);
   const final = get(cfg, "gates.final") ?? [];
@@ -10154,11 +10163,11 @@ function reviewers(p, cfg, ref, risk, surfaces, { earlier = null, since = null, 
   } catch {
   }
   fs14.writeFileSync(rules, String(text || ""), "utf8");
-  const changes = since === null ? { diff: null, lines: null, untracked: [] } : writeChanges(p, tree, since, folder);
+  const changes2 = since === null ? { diff: null, lines: null, untracked: [] } : writeChanges(p, tree, since, folder);
   const shared = {
     risk,
     rules,
-    ...changes,
+    ...changes2,
     project_rules: review.rules ? projectBrief(p, ref, "review.rules", String(review.rules), folder) : null,
     settled: work === null ? null : settledItems(work, folder),
     // who looks again at a finding the session wants to drop
@@ -10178,7 +10187,7 @@ function reviewers(p, cfg, ref, risk, surfaces, { earlier = null, since = null, 
   const known = isMap2(review.surfaces) ? review.surfaces : {};
   const skipped = [];
   const limit = Number(review.small_diff_lines) || 0;
-  const tiny = risk !== "high" && changes.lines !== null && changes.lines > 0 && changes.lines <= limit;
+  const tiny = risk !== "high" && changes2.lines !== null && changes2.lines > 0 && changes2.lines <= limit;
   const small = [];
   for (const name of [...new Set(surfaces)]) {
     const entry = known[name];
@@ -12410,14 +12419,14 @@ function edited(at, found) {
 `).join("");
   return doc.toString({ lineWidth: 0 });
 }
-function saveSettings(p, changes) {
+function saveSettings(p, changes2) {
   try {
     const at = sources(p);
     const cfg = at.config(at.text);
     const settings = catalog(cfg, at.below);
     const found = [];
     const problems = [];
-    for (const [key, value] of Object.entries(changes)) {
+    for (const [key, value] of Object.entries(changes2)) {
       const s = settings.find((x) => x.key === key);
       if (s === void 0) problems.push(`${key} is not a setting`);
       else if (value === null && !at.committed) problems.push(`${key}: there is nothing to reset`);
@@ -12439,7 +12448,7 @@ function saveSettings(p, changes) {
       return [];
     }
     try {
-      save(p, `Settings: ${Object.keys(changes).join(", ")}`, [p.configPath]);
+      save(p, `Settings: ${Object.keys(changes2).join(", ")}`, [p.configPath]);
     } catch (e) {
       writeWhole(at.file, at.text);
       unstage(p, [p.configPath]);
@@ -14426,8 +14435,8 @@ async function startBoard(opts) {
     } catch {
       return [400, { error: "bad request" }];
     }
-    const changes = typeof body === "object" && body !== null ? body.changes : void 0;
-    if (typeof changes !== "object" || changes === null || Array.isArray(changes) || !Object.values(changes).every((v) => v === null || typeof v === "string" || typeof v === "number")) {
+    const changes2 = typeof body === "object" && body !== null ? body.changes : void 0;
+    if (typeof changes2 !== "object" || changes2 === null || Array.isArray(changes2) || !Object.values(changes2).every((v) => v === null || typeof v === "string" || typeof v === "number")) {
       return [400, { error: "bad request" }];
     }
     const entry = entryNamed(project2);
@@ -14440,7 +14449,7 @@ async function startBoard(opts) {
     }
     const blocked2 = blockedBy(entry);
     if (blocked2) return refused(blocked2);
-    const problems = saveSettings(p, changes);
+    const problems = saveSettings(p, changes2);
     return problems.length ? refused(problems.join("\n")) : [200, { ok: true }];
   }
   function file(entry, key, name) {
@@ -14936,7 +14945,7 @@ function applyTidy(p, actions, only, say = stdout) {
 }
 
 // src/version.ts
-var VERSION = "1.4.0";
+var VERSION = "1.4.1";
 
 // src/cli.ts
 var KEY = /^[A-Za-z0-9][\w.-]*$/;
@@ -15167,9 +15176,9 @@ function cmdBrief(_v, [key]) {
   const cwd = process.cwd();
   head("git");
   out(`branch: ${git(["branch", "--show-current"], cwd, false) || "(detached)"}`);
-  const changes = git(["status", "--porcelain"], cwd, false);
-  out(`status: ${changes ? `
-${changes}` : "clean"}`);
+  const changes2 = git(["status", "--porcelain"], cwd, false);
+  out(`status: ${changes2 ? `
+${changes2}` : "clean"}`);
   out(git(["log", "--oneline", "-5"], cwd, false));
   const plan = parsePlan(planFile);
   if (["review", "ready"].includes(plan.status)) {
