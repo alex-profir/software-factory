@@ -60,6 +60,7 @@ gates:
 review:
   max_rounds: 2                      # review and fix rounds before stopping, at high risk; after the first, one reviewer checks the fixes. Below high: one round
   small_diff_lines: 100              # below high risk, a diff this small runs no ui or custom reviewer; 0 = off
+  rules: ""                          # path to this project's own rules for reviewers: what is a blocker here, what to always check, what to skip
   # Model and effort of the reviewers, by the work's risk level. low and medium get the fresh-eyes reviewer,
   # high gets the adversarial one instead. Models: haiku | sonnet | opus | fable.
   # Efforts: low | medium | high | xhigh | max.

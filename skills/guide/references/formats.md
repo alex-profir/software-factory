@@ -87,10 +87,11 @@ work/<key>/review-<n>.md    one per review round of a key, written by asf:pickup
                             blank line
   ## Reviewers
   - <name> · <model> · <effort> · <changes requested|no blocking findings|no verdict>
+                            `check`, the one that looked again at findings to drop, has its own line
   ## Kept
   - <blocker|should-fix|nit> · <path:line> · <the problem>
   ## Dropped
-  - <severity> · <path:line> · <the problem> — <why dropped>
+  - <severity> · <path:line> · <the problem> — <why dropped>[ (checked)]
 
 work/<key>/report.md        (moved to work/done/<key>.md by tidy)
   # <KEY> <title>

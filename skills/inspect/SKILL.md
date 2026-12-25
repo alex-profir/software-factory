@@ -49,6 +49,9 @@ Start every reviewer in the route output's `reviewers` in one message of paralle
 - the route output's `diff` (a file holding the change, without work files and lockfiles), the repo path, and the `untracked` files when there are any;
 - the requirements or outcomes (asf work), or the stated intent as context only (plain);
 - "the testing rules are in `<rules>`" (the route output's `rules`);
+- when the route output has `settled`: "The owner has settled the points in `<settled>`. Do not report a behaviour the owner chose there. Code that does not do what was settled is a finding.";
+- when it has `project_rules`: "This project's own review rules are in `<project_rules>`. Where they say what is a blocker, what to check or what to skip, they come before the brief.";
+- for asf work: "Report no nits." Otherwise: "Report at most five nits.";
 - when the route output has `previous`, the `## Kept` lines of `previous.file`;
 - "Every call re-reads all you have read so far. Read the diff once, ask for several files in one call, and keep command output short (under 100 lines).";
 - for a reviewer with `preview`: the preview command and its `port`. For another branch or a PR, first ask the person once (*Asking*), before starting any preview app, whether to run one: it runs that branch's code on their machine. Declined: give no reviewer a preview command or port.
@@ -58,11 +61,13 @@ No plan, hand-off, summary of the work, rating reasons, or another reviewer's ou
 
 A reviewer whose answer has no `VERDICT:` line (an error, a refusal, a cut answer) has not reviewed the change. Start it once more with the same prompt, before the clean-up below. If it returns none again, end the round without a verdict: name the reviewer and the reason, and list the findings of the others as unconfirmed.
 
-At the end of the round, whatever the outcome and after the reviewers have returned, remove the folder that holds the route output's `rules` file: `rm -rf "$(dirname <rules>)"`.
+At the end of the round, after triage and whatever the outcome, remove the folder that holds the route output's `rules` file: `rm -rf "$(dirname <rules>)"`.
 
 ## 5. Triage
 
-Triage every finding yourself. Keep it when its scenario holds against the code and the requirement, outcome or plain correctness; drop it otherwise, with one line why. Drop too what the briefs' *Do not report* list covers, whoever reports it. Several reviewers reporting one problem make one kept finding.
+Triage every finding yourself, then have the drops checked. Keep it when its scenario holds against the code and the requirement, outcome or plain correctness; drop it otherwise, with one line why. Drop too what the briefs' *Do not report* list covers, whoever reports it. Several reviewers reporting one problem make one kept finding. For asf work a nit that comes anyway is left out: neither kept nor written down.
+
+**Check the drops.** You may have written this code, so a `blocker` or `should-fix` is never dropped, or regraded to `nit`, on your word alone. Start one more reviewer (`asf:reviewer`, or general-purpose when it is not offered) with the route output's `check` brief, `model` and `effort`, for all of them together. Give it what step 4 gives, without the line about nits, and the findings you want to drop as their reviewers wrote them; never your reasons. What it says `stands` is kept, and so is a finding it does not answer. What it says `falls` is dropped, with your reason and ` (checked)` after it. No such drop: start none. A finding merged into another kept one is not a drop.
 
 The verdict is `changes requested` when a `blocker` or `should-fix` is kept, else `no blocking findings`.
 
@@ -71,7 +76,7 @@ The verdict is `changes requested` when a `blocker` or `should-fix` is kept, els
 Standalone, tell the person:
 
 - the kept findings grouped under `blocker`, `should-fix` and `nit`, one line each in the brief's format;
-- the dropped ones, each with its reason;
+- the dropped ones, each with its reason and whether a second reviewer checked it;
 - the risk, and the reviewers used with their model and effort; the surfaces in `small`, not run because the diff is small; each surface in `skipped` with a note that it is not in the base branch's `review.surfaces` (a surface added on this branch counts once merged), so it did not run;
 - for a PR whose base branch differs from `git.base`, one line saying so: the diff covers everything since `git.base`;
 - the verdict.
