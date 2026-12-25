@@ -7499,7 +7499,7 @@ function repoConfig(cfg, name) {
   const { path: _p, ...over } = entry;
   return merge(rest, over);
 }
-var TEAM_ONLY = ["git.base", "gates.approval", "gates.every", "gates.final", "gates.timeout_min"];
+var TEAM_ONLY = ["git.base", "gates.approval", "gates.every", "gates.final", "gates.timeout_min", "review.rules"];
 function dropTeamOnly(local) {
   return TEAM_ONLY.filter((key) => {
     const [section, name] = key.split(".");

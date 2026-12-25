@@ -98,7 +98,7 @@ export function repoConfig(cfg: Config, name: string): Config {
 
 /** What only the team's file sets: how work is judged. In the local file these do nothing, since a session could
  * write that file, which git ignores, to loosen its own gate. */
-const TEAM_ONLY = ['git.base', 'gates.approval', 'gates.every', 'gates.final', 'gates.timeout_min'];
+const TEAM_ONLY = ['git.base', 'gates.approval', 'gates.every', 'gates.final', 'gates.timeout_min', 'review.rules'];
 
 /** The TEAM_ONLY keys `local` sets, removed from it. */
 export function dropTeamOnly(local: Config): string[] {
