@@ -72,14 +72,14 @@ Whatever is still open at the end goes in the report.
 
 The verdict is *merge* only when all of these hold:
 
-- The risk is low or medium. The plan's rating and a new one both count, and the higher wins. The new one comes from a fresh session that can only read, sees the finished diff and is not shown the plan. High-risk work is always yours to merge.
+- The risk is low or medium. The plan's rating and a new one both count, and the higher wins. The new one comes from a fresh session that can only read, sees the finished diff, is not shown the plan and does not take instructions from the branch's `CLAUDE.md`. High-risk work is always yours to merge.
 - The last review round kept no blocker or should-fix, and no code changed after it.
 - The final gates passed on this code, with at least one command run.
 - The PR goes into `git.base`, holds exactly the commit that was checked, has no conflict, and has at least one GitHub check. All of them passed, within 30 minutes.
 - The branch has the newest base. If the base moved, it is brought in, and the gates and GitHub's checks run again, at most twice.
 - The base's own checks are not failing or still running, so one bad merge stops the next.
 - No question or assumption is open.
-- The change touches no CI workflow, no factory config, no migration or SQL file, nothing in `.claude/`, and none of the project's own `gates.owner_paths`.
+- The change touches no CI definition, `CODEOWNERS`, factory config or `.claude/` folder, no SQL file, nothing in a folder named `migrations`, `migration`, `migrate` or `alembic`, and none of the project's own `gates.owner_paths`. If your migrations live elsewhere, list them there.
 
 Whatever cannot be read counts as a reason to leave it to you. The merge names the commit that was checked, so a commit pushed in between stops it. It squashes when the repo allows that, and never bypasses GitHub's rules. The setting counts only as it stands on the base branch, so a change cannot switch it on for itself.
 

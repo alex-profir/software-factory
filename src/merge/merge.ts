@@ -30,8 +30,11 @@ const CATCH_UPS = 2;
 const WAIT_MS = 30 * 60_000;
 
 /** What only the owner merges in any project: what guards the checks, and what changes stored data. */
-const OWNED = ['.github/workflows/**', '.github/actions/**', '**/CODEOWNERS', '.gitlab-ci.yml', '.circleci/**', '.claude/**',
-  '**/asf.config.yaml', '**/migrations/**', '**/*.sql'];
+const OWNED = ['.github/workflows/**', '.github/actions/**', '**/CODEOWNERS', '.gitlab-ci.yml', '.circleci/**', '.buildkite/**',
+  '.semaphore/**', '.teamcity/**', '.woodpecker/**', '.woodpecker.y*ml', '.drone.y*ml', '.travis.yml', '.cirrus.yml', '.appveyor.yml',
+  'appveyor.yml', 'azure-pipelines*.y*ml', '.azure-pipelines/**', 'bitbucket-pipelines.yml', 'cloudbuild.y*ml', '**/Jenkinsfile*',
+  '**/.claude/**', '**/asf.config.yaml',
+  '**/migrations/**', '**/migration/**', '**/migrate/**', '**/alembic/**', '**/changelog/db.*', '**/*.sql'];
 
 export interface MergeOptions {
   env: Record<string, string | undefined>;
@@ -294,7 +297,7 @@ class Merge {
       try {
         for await (const m of o.start({ prompt, cwd: p.repo, env: { ...o.env, ASF_UNATTENDED: '1', ENABLE_CLAUDEAI_MCP_SERVERS: 'false' },
           claudeBin: o.claudeBin, permissionMode: 'default', ...RATER, maxBudgetUsd: o.maxUsd ?? null, additionalDirectories: [dir],
-          mcpServers: {}, tools: ['Read', 'Grep', 'Glob'], abort, stderr: () => {} })) { // it can only read
+          mcpServers: {}, tools: ['Read', 'Grep', 'Glob'], abort, stderr: () => {} })) { // it can only read, and the branch cannot instruct it
           if (m.type !== 'result') continue;
           this.cost = before + (Number(m.total_cost_usd) || 0); // each result gives the session's cost so far
           if (m.subtype === 'success' && !m.is_error) risk = readRating(String(m.result ?? ''));

@@ -157,7 +157,8 @@ describe('asf merge on a project with a stand-in for GitHub', () => {
     await finished();
     await decide();
     expect(claudeArgs(specs[0], null).join(' ')).toContain('--model opus --effort medium');
-    expect(claudeArgs(specs[0], null).slice(-3)).toEqual(['--tools', 'Read,Grep,Glob', '--strict-mcp-config']);
+    // `user`: neither the settings nor the CLAUDE.md of the branch it rates
+    expect(claudeArgs(specs[0], null).slice(-5)).toEqual(['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--setting-sources', 'user']);
     expect(specs[0].prompt).toContain('work/A-1/ is not to be read');
   });
 
@@ -176,10 +177,10 @@ describe('asf merge on a project with a stand-in for GitHub', () => {
     expect([pr().state, specs.length]).toEqual(['OPEN', 0]);
   });
 
-  test("work that touches CI or the project's own owner_paths is left without being rated", async () => {
+  test("work that touches CI, a migration or the project's own owner_paths is left without being rated", async () => {
     await finished(config('auto', '  owner_paths: ["src/billing/**"]\n'),
-      { '.github/workflows/ci.yml': 'on: push\n', 'src/billing/vat.ts': 'export {};\n', 'src/other.ts': 'export {};\n' });
-    expect((await decide()).reasons).toEqual(['only the owner merges changes to .github/workflows/ci.yml, src/billing/vat.ts']);
+      { '.github/workflows/ci.yml': 'on: push\n', 'db/migrate/1_add.rb': 'x\n', 'src/billing/vat.ts': 'export {};\n', 'src/other.ts': 'export {};\n' });
+    expect((await decide()).reasons).toEqual(['only the owner merges changes to .github/workflows/ci.yml, db/migrate/1_add.rb, src/billing/vat.ts']);
     expect(specs.length).toBe(0);
   });
 

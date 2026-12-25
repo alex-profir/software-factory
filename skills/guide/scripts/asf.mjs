@@ -10340,9 +10340,28 @@ var OWNED = [
   "**/CODEOWNERS",
   ".gitlab-ci.yml",
   ".circleci/**",
-  ".claude/**",
+  ".buildkite/**",
+  ".semaphore/**",
+  ".teamcity/**",
+  ".woodpecker/**",
+  ".woodpecker.y*ml",
+  ".drone.y*ml",
+  ".travis.yml",
+  ".cirrus.yml",
+  ".appveyor.yml",
+  "appveyor.yml",
+  "azure-pipelines*.y*ml",
+  ".azure-pipelines/**",
+  "bitbucket-pipelines.yml",
+  "cloudbuild.y*ml",
+  "**/Jenkinsfile*",
+  "**/.claude/**",
   "**/asf.config.yaml",
   "**/migrations/**",
+  "**/migration/**",
+  "**/migrate/**",
+  "**/alembic/**",
+  "**/changelog/db.*",
   "**/*.sql"
 ];
 var Stopped = class extends Error {
@@ -11055,7 +11074,7 @@ function claudeArgs(spec, mcpConfig) {
     ...spec.maxBudgetUsd ? ["--max-budget-usd", String(spec.maxBudgetUsd)] : [],
     ...spec.additionalDirectories.flatMap((dir) => ["--add-dir", dir]),
     ...mcpConfig === null ? [] : ["--mcp-config", mcpConfig],
-    ...spec.tools ? ["--tools", spec.tools.join(","), "--strict-mcp-config"] : []
+    ...spec.tools ? ["--tools", spec.tools.join(","), "--strict-mcp-config", "--setting-sources", "user"] : []
   ];
 }
 var LOGIN_WAIT_MS = 2e4;
