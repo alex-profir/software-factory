@@ -35,6 +35,9 @@ export interface SessionSpec {
   additionalDirectories: string[];
   /** {} for none */
   mcpServers: Record<string, McpServerConfig>;
+  /** the only built-in tools it gets, with no MCP server but `mcpServers`, and neither the settings nor the CLAUDE.md of
+   * the folder it runs in; absent: whatever the settings allow */
+  tools?: string[];
   abort: AbortController;
   stderr: (text: string) => void;
   /** one short line per tool call or text of the main agent (not a sub-agent's), as `activityLine` makes it */
@@ -91,6 +94,7 @@ export function claudeArgs(spec: SessionSpec, mcpConfig: string | null): string[
     ...(spec.maxBudgetUsd ? ['--max-budget-usd', String(spec.maxBudgetUsd)] : []),
     ...spec.additionalDirectories.flatMap((dir) => ['--add-dir', dir]),
     ...(mcpConfig === null ? [] : ['--mcp-config', mcpConfig]),
+    ...(spec.tools ? ['--tools', spec.tools.join(','), '--strict-mcp-config', '--setting-sources', 'user'] : []),
   ];
 }
 

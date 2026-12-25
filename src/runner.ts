@@ -1,8 +1,9 @@
 /** The unattended runner: fresh headless sessions for approved work, one after another, in a worktree.
- * It never merges, never creates tickets, never asks and never switches the main checkout.
+ * It never creates tickets, never asks and never switches the main checkout. It merges only what the merge check
+ * (merge/) finds safe, in a project whose gates.merge is auto.
  *
  * This file runs the keys and prints the summary. In runner/: repo.ts places a key's work, build.ts builds it,
- * final-gates.ts gates it, answers.ts records what was answered on the board. */
+ * final-gates.ts gates it, repo.ts then has it merged or left, answers.ts records what was answered on the board. */
 import { ConfigError, MissingKey, get } from './config.ts';
 import { NotSetUp } from './errors.ts';
 import { GitError, resolvePath, why as whyGit, worktrees } from './git.ts';
@@ -116,6 +117,7 @@ export async function run(p: Project, keys: string[], opts: RunOptions): Promise
     o.assumptions = kinds.filter((k) => k === 'assumption').length;
     out(`${o.key}: ${o.result} — ${o.detail}\n`);
     if (o.pr) out(`  PR ${o.pr}\n`);
+    if (o.merge) out(`  ${o.merge}\n`);
     if (!dryRun) out(`  ${o.questions} open questions, ${o.assumptions} assumptions to confirm\n`);
   }
   if (outcomes.some((o) => o.questions || o.assumptions)) out('Settle them with asf:answer.\n');

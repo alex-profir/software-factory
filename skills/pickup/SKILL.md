@@ -61,7 +61,9 @@ One round:
 
 At `risk: high`, a round that kept a `blocker` or `should-fix`, before round `review.max_rounds`: run a follow-up round: one new reviewer, on the fixes made since this one. If you stop between rounds, `handoff.md` records how many are done.
 
-A round that ended with a verdict and kept none, the end of round `review.max_rounds`, or below `risk: high` the end of round 1 with its fixes made: the review is finished. Set `ready` in the commit of the round's last fix; a round with no fix commits `plan.md` alone (summary `finish the review`). Then interactive runs `asf gate <key>`: exit 0, go to *finish*; fail, fix as *Building* says and run it again. Unattended stops here: the runner gates.
+Below `risk: high` there is one round, unless `asf config get gates.merge` prints `report` or `auto`: then a round 1 that kept a `blocker` or `should-fix` is followed by one follow-up round on its fixes, when `review.max_rounds` is 2 or more. Work is merged without the owner only when its last round kept nothing.
+
+A round that ended with a verdict and kept none, the end of round `review.max_rounds`, or below `risk: high` the end of its last round (round 1, or the follow-up round above) with its fixes made: the review is finished. Set `ready` in the commit of the round's last fix; a round with no fix commits `plan.md` alone (summary `finish the review`). Then interactive runs `asf gate <key>`: exit 0, go to *finish*; fail, fix as *Building* says and run it again. Unattended stops here: the runner gates.
 
 ### `ready`
 
@@ -74,8 +76,9 @@ The review is finished; the gate decides whether it may finish. Run `asf gate <k
 3. Write `report.md` in the grammar of `formats.md`: `pr:` is the URL, or `none`. `## Done`: each requirement delivered, one line each, or each outcome delivered when `specs:` is empty. `## Not done`: each moved item `→ <its new home>`; no bullets at all for `done`. `## Assumed`: every assumption in `questions.md`; one still `open` ends its line ` · unconfirmed (Q<n>)`, which the runner removes when the owner confirms it on the board. Findings left open after the last round go under a closing `## Review` heading, one line each.
 4. Delete `handoff.md` if it exists, set the plan's status, run `asf check` (it must print `ok`; that also proves the gate pass is fresh), and commit the work folder only (`git add <work>/<key>`; summary `add the report`; in a private project, `asf save -m "<key>: add the report"`). Push again when there is a host. With `git.provider: none`, stop after this commit and tell the owner the branch is ready to merge locally.
 5. Update the ticket through its recipe: comment with the PR link, link the PR, and move it for the event `pr` (only when `tickets.transitions` maps it).
-6. Tell the owner, briefly: the status, the PR, what is left open, and that `asf:answer` settles open assumptions.
+6. Interactive, status `done`, and `asf config get gates.merge` prints `report` or `auto`: run `asf merge <key>` in the background, since it can wait half an hour or more for GitHub's checks, and wait for it to end. It decides and, under `auto`, merges; its last line is the verdict. That command is the only way a session merges: never `gh pr merge`, and never another try by another route when it leaves the work to the owner or a permission check blocks it. Unattended, skip this: the runner does it.
+7. Tell the owner, briefly: the status, the PR, what is left open, that `asf:answer` settles open assumptions, and, after step 6, whether it was merged or every reason it was left to them.
 
 ### `done`, `partial`
 
-Say so and show the PR: `pr:` in `report.md`, and its state from the git recipe.
+Say so and show the PR: `pr:` in `report.md`, and its state from the git recipe. When it is `done`, its PR is open and `asf config get gates.merge` prints `report` or `auto`, do steps 6 and 7 of *Finish*.

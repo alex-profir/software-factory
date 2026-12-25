@@ -4,6 +4,7 @@ import path from 'node:path';
 import { type Config, get, setting } from '../config.ts';
 import { GateRefused } from '../errors.ts';
 import { GitError, type Worktree, git, resolvePath, why as whyGit, worktrees } from '../git.ts';
+import { mergeKey, mergeLine } from '../merge/merge.ts';
 import { projectServers } from '../servers.ts';
 import type { StartSession } from '../session.ts';
 import { appendEvent, isoLocal, runsDir, treesDir } from '../status.ts';
@@ -149,11 +150,37 @@ export class Repo {
       const failed = this.prepare(place, tree, wt);
       if (failed) return refuse(failed);
       const { recorded } = place;
-      return await new Build(this, { key, wt: resolvePath(wt), servers, decide: defer && recorded === null,
-        recorded: recorded?.ids ?? [], inPlace: inPlace !== null }).run();
+      const build = new Build(this, { key, wt: resolvePath(wt), servers, decide: defer && recorded === null,
+        recorded: recorded?.ids ?? [], inPlace: inPlace !== null });
+      const o = await build.run();
+      if (o.result === 'done') await this.merge(build, o); // still holding the key: nobody else moves its branch
+      return o;
     } finally {
       fs.rmSync(pid, { force: true });
     }
+  }
+
+  /** Have finished work merged, or left to the owner, as the project's gates.merge says, and note which on `o`. An
+   * error here never undoes that the work is done. */
+  async merge(build: Build, o: Outcome): Promise<void> {
+    const { opts, shared, settings } = this;
+    const { key } = o;
+    try {
+      const halt = this.halt(0);
+      const cap = Math.min(settings.maxUsd || Infinity, shared.usdRun ? shared.usdRun - shared.spent : Infinity);
+      const r = await mergeKey(build.wp, key, { env: opts.env, claudeBin: this.claudeBin, start: opts.start, clock: opts.clock,
+        sleep: opts.sleep, signal: opts.stop, log: (text) => this.log(key, text), gated: build.gates.passedOn,
+        ...(halt ? { halted: halt[1] } : {}),
+        ...(cap === Infinity ? {} : { maxUsd: cap }) });
+      shared.spent += r.costUsd;
+      o.costUsd += r.costUsd;
+      if (r.mode === 'person') return;
+      o.merge = mergeLine(r) + (r.costUsd ? ` (rating it cost $${r.costUsd.toFixed(2)})` : '');
+    } catch (e) {
+      o.merge = `left to the owner: the merge check failed: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    this.log(key, o.merge);
+    this.note(key, 'merge', { text: o.merge });
   }
 
   /** A private project's plan is in the home; the branch is only where the code goes. */

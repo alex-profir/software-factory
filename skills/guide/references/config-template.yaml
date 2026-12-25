@@ -1,5 +1,5 @@
 # Alex's Software Factory configuration: asf.config.yaml. Commit this file; per-person overrides go in asf.config.local.yaml (gitignored);
-# git.base, review.rules and the gates (approval, every, final, timeout_min) count only here.
+# git.base, review.rules and the gates (approval, every, final, timeout_min, merge, owner_paths) count only here.
 # In a project kept outside the repo, this is config.yaml in the project's folder in the home, paths is ignored,
 # and tickets.recipe and surface briefs are paths relative to that folder, never files in the repo.
 # Secrets never go in this file: providers use the credentials of their CLI or MCP server.
@@ -55,6 +55,8 @@ gates:
     - "npm run build"
   attempts: 3                        # fix attempts per failing gate before the task is parked
   timeout_min: 30                    # minutes one final command may take before it is stopped and fails; 0 = no limit
+  merge: person                      # person (the owner merges) | report (says what it would do) | auto (merges low- and medium-risk work that passes every check)
+  owner_paths: []                    # with report or auto: files only the owner merges, besides CI, asf config and migrations, e.g. "src/billing/**"
 
 # Review loop.
 review:

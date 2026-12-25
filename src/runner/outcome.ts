@@ -12,6 +12,8 @@ export interface Outcome {
   result: string;
   detail: string;
   pr: string | null;
+  /** what the merge check did with work that ended done; absent: the project leaves merging to the owner */
+  merge?: string;
   questions: number;
   assumptions: number;
   sessions: number;

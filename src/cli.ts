@@ -15,6 +15,7 @@ import { GateRefused, GateStopped } from './errors.ts';
 import { record, runGate, status } from './gates.ts';
 import { GitError, git, resolvePath, why, worktrees } from './git.ts';
 import { asfHome, link, linkRepo, linkWorkspace, save } from './home.ts';
+import { mergeKey, mergeLine, mergeSummary } from './merge/merge.ts';
 import { NotSetUp, type Project, baseConfig, findProject, forRepo, isWorkspaceSession, projectForKey,
   workFolder } from './store.ts';
 import { gather, workList } from './questions.ts';
@@ -189,6 +190,33 @@ async function cmdGate(v: Values, [key]: string[]): Promise<number> {
     }
     throw e;
   }
+}
+
+async function cmdMerge(v: Values, [key]: string[]): Promise<number> {
+  if (v.summary ? key !== undefined || v['dry-run'] : key === undefined) {
+    err(`usage: ${COMMANDS.merge.usage}`);
+    return 2;
+  }
+  const p = project();
+  if (p === null) return 1;
+  if (v.summary) {
+    const lines = mergeSummary(p, process.env);
+    for (const line of lines.length ? lines : ['no work has been decided on yet']) out(line);
+    return 0;
+  }
+  if (process.env.ASF_UNATTENDED) { // the runner decides once the session is over, by its own gate and not by gates.md
+    err('asf: a run session does not merge; the runner decides when the work is done');
+    return 2;
+  }
+  const target = projectForKey(p, key);
+  if (target !== p) {
+    err(`asf: run asf merge ${key} in a checkout of its branch, in repo ${target.repoName} (${target.repo})`);
+    return 2;
+  }
+  const r = await untilSignal((stop) => mergeKey(p, key, { env: process.env, claudeBin: claudeBin(process.env), start: claudeSession,
+    clock: () => new Date(), sleep: (s) => sleepUnless(s, stop), signal: stop, log: err, dryRun: Boolean(v['dry-run']) }));
+  out(`${key}: ${mergeLine(r)}`);
+  return r.reasons.length ? 1 : 0;
 }
 
 function cmdNextId(_v: Values, [prefix]: string[]): number {
@@ -645,6 +673,8 @@ const COMMANDS: Record<string, Command> = {
     run: cmdSave },
   gate: { usage: 'asf gate <KEY> [--status]', options: { status: { type: 'boolean' } }, positionals: [1, 1], keys: true,
     run: cmdGate },
+  merge: { usage: 'asf merge <KEY> [--dry-run] | asf merge --summary',
+    options: { 'dry-run': { type: 'boolean' }, summary: { type: 'boolean' } }, positionals: [0, 1], keys: true, run: cmdMerge },
   brief: { usage: 'asf brief <KEY>', positionals: [1, 1], keys: true, run: cmdBrief },
   'next-id': { usage: 'asf next-id <PREFIX>', positionals: [1, 1], run: cmdNextId },
   check: { usage: 'asf check', positionals: [0, 0], run: cmdCheck },

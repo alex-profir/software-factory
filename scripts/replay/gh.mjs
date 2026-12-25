@@ -6,10 +6,13 @@
 //   pr list [--head B] [--state open|closed|merged|all] [--limit N] --json F,...
 //   pr view [<branch>|<number>|<url>] [--json F,...]
 //   pr create [--base B] [--head H] --title T (--body B | --body-file F) [--draft]
-// Anything else exits 2. Never merges: in the replay the director does, through host.ts.
+// and what src/merge/github.ts asks: the repo, its merge queue (none), a commit's checks and workflow runs, and
+//   pr merge <number> --squash --match-head-commit C
+// The base's checks are ASF_REPLAY_BASE_CHECKS (none, running, pass or fail; none when unset).
+// Anything else exits 2. In the replay the director merges, through host.ts.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { openPr, readHost } from './host.ts';
+import { mergePr, openPr, readHost } from './host.ts';
 
 const args = process.argv.slice(2);
 
@@ -70,7 +73,12 @@ function host() {
 }
 
 // the host keeps no base or body: every PR is into main
-const full = (pr) => ({ baseRefName: 'main', body: '', ...pr, statusCheckRollup: ROLLUPS[pr.checks] ?? [] });
+const full = (pr) => ({ baseRefName: 'main', body: '', mergeable: 'MERGEABLE', ...pr, statusCheckRollup: ROLLUPS[pr.checks] ?? [] });
+
+/** The commit `branch` is at on the host. */
+const pushedHead = (branch) => git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)?.split(/\s/)[0];
+/** An open PR as the host has it now: its head follows each push. */
+const live = (pr) => (pr.state === 'OPEN' ? { ...pr, headRefOid: pushedHead(pr.headRefName) || pr.headRefOid } : pr);
 
 function print(prs, json) {
   const fields = json.split(',');
@@ -103,7 +111,7 @@ if (group === 'auth' && verb === 'status' && args.length === 2) {
     ? prs.filter((p) => p.headRefName === selector).sort((a, b) => (a.state === 'OPEN') - (b.state === 'OPEN') || a.number - b.number).pop()
     : prs.find((p) => p.number === number);
   if (!pr) fail(Number.isNaN(number) ? `no pull requests found for branch "${selector}"` : `GraphQL: Could not resolve to a PullRequest with the number of ${number}.`);
-  if (flags.has('--json')) print(pr, flags.get('--json'));
+  if (flags.has('--json')) print(live(pr), flags.get('--json'));
   else process.stdout.write(`${pr.title} #${pr.number}\n${pr.state}\n${pr.url}\n`);
 } else if (group === 'pr' && verb === 'create') {
   const { flags, positional } = parse(2, ['--base', '--head', '--title', '--body', '--body-file'], ['--draft'],
@@ -113,11 +121,40 @@ if (group === 'auth' && verb === 'status' && args.length === 2) {
   if (file !== undefined && file !== '-' && !fs.existsSync(file)) fail(`open ${file}: no such file or directory`);
   const branch = flags.get('--head') ?? git('rev-parse', '--abbrev-ref', 'HEAD');
   const base = flags.get('--base') ?? 'main';
-  const pushed = git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)?.split(/\s/)[0];
+  const pushed = pushedHead(branch);
   if (!pushed) fail('aborted: you must first push the current branch to a remote, or use the --head flag');
   const open = readHost(host()).find((p) => p.headRefName === branch && p.state === 'OPEN');
   if (open) fail(`a pull request for branch "${branch}" into branch "${base}" already exists:\n${open.url}`);
   process.stdout.write(`${openPr(host(), branch, flags.get('--title'), pushed).url}\n`);
+} else if (group === 'pr' && verb === 'merge') {
+  const { flags, positional } = parse(2, ['--match-head-commit'], ['--squash']);
+  const pr = readHost(host()).find((p) => p.number === Number(positional));
+  if (!pr || !flags.has('--squash')) refuse();
+  const head = pushedHead(pr.headRefName);
+  if (pr.state !== 'OPEN') fail(`! Pull request #${pr.number} is not open`);
+  if (flags.has('--match-head-commit') && flags.get('--match-head-commit') !== head) {
+    fail('GraphQL: Head branch was modified. Review and try the merge again. (mergePullRequest)');
+  }
+  git('fetch', '-q', 'origin', pr.headRefName);
+  const base = pushedHead('main');
+  const tree = git('merge-tree', '--write-tree', base, head);
+  if (tree === null) fail(`X Pull request #${pr.number} is not mergeable: the merge commit cannot be cleanly created.`);
+  const squashed = git('commit-tree', tree, '-p', base, '-m', `${pr.title} (#${pr.number})`);
+  if (git('push', '-q', 'origin', `${squashed}:refs/heads/main`) === null) fail('fake gh: could not move main');
+  mergePr(host(), pr.number, head);
+} else if (group === 'api' && verb === 'graphql' && args.at(-1).includes('mergeQueue')) {
+  process.stdout.write('{"data":{"repository":{"mergeQueue":null}}}\n');
+} else if (group === 'api' && args.length === 2) {
+  const give = (value) => process.stdout.write(JSON.stringify(value) + '\n');
+  const commit = /\/commits\/([0-9a-f]{40})\/|[?&]head_sha=([0-9a-f]{40})/.exec(verb)?.slice(1).find(Boolean);
+  const pr = readHost(host()).map(live).find((p) => p.state === 'OPEN' && p.headRefOid === commit);
+  const checks = pr ? pr.checks : process.env.ASF_REPLAY_BASE_CHECKS ?? 'none';
+  if (verb === 'repos/{owner}/{repo}') give({ allow_squash_merge: true, allow_merge_commit: true, allow_rebase_merge: true });
+  else if (commit === undefined) refuse();
+  else if (verb.includes('/check-runs')) give({ total_count: ROLLUPS[checks].length, check_runs: ROLLUPS[checks] });
+  else if (verb.includes('/status')) give({ total_count: 0, statuses: [] });
+  else if (verb.includes('/actions/runs')) give({ workflow_runs: checks === 'running' ? [{ name: 'test', status: 'in_progress' }] : [] });
+  else refuse();
 } else {
   refuse();
 }

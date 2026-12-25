@@ -47,6 +47,8 @@ export class FinalGates {
   record: [string, boolean] | null = null;
   /** the last gate had nothing to run */
   empty = false;
+  /** the commit the last gate passed on; null when it failed, or had nothing to run */
+  passedOn: string | null = null;
   /** failed gates in a row */
   fails = 0;
 
@@ -62,9 +64,12 @@ export class FinalGates {
     this.atStart = readBase(wp);
   }
 
-  run(): Promise<Gate> {
+  async run(): Promise<Gate> {
     const { cfg, base } = this.atStart ?? baseConfig(this.wp);
-    return runGate(this.wp, cfg, this.key, this.clock(), base, this.signal);
+    this.passedOn = null;
+    const g = await runGate(this.wp, cfg, this.key, this.clock(), base, this.signal);
+    this.passedOn = g.passed && !g.empty ? g.commit : null;
+    return g;
   }
 
   /** Gate, if it is time to, after a session that left the plan at `status`. After one `cut` at the ceiling it does
