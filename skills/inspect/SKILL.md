@@ -65,7 +65,7 @@ At the end of the round, after triage and whatever the outcome, remove the folde
 
 ## 5. Triage
 
-Triage every finding yourself, then have the drops checked. Keep it when its scenario holds against the code and the requirement, outcome or plain correctness; drop it otherwise, with one line why. Drop too what the briefs' *Do not report* list covers, whoever reports it. Several reviewers reporting one problem make one kept finding. For asf work a nit that comes anyway is left out: neither kept nor written down.
+Triage every finding yourself, then have the drops checked. Keep it when its scenario holds against the code and the requirement, outcome or plain correctness; drop it otherwise, with one line why. Drop too what the briefs' *Do not report* list covers, whoever reports it. Several reviewers reporting one problem make one kept finding. For asf work a nit that comes anyway is left out: neither kept nor written down. In any other review keep at most five nits over all reviewers together, the most useful ones, and leave the rest out.
 
 **Check the drops.** You may have written this code, so a `blocker` or `should-fix` is never dropped, or regraded to `nit`, on your word alone. Start one more reviewer (`asf:reviewer`, or general-purpose when it is not offered) with the route output's `check` brief, `model` and `effort`, for all of them together. Give it what step 4 gives, without the line about nits, and the findings you want to drop as their reviewers wrote them; never your reasons. What it says `stands` is kept, and so is a finding it does not answer. What it says `falls` is dropped, with your reason and ` (checked)` after it. No such drop: start none. A finding merged into another kept one is not a drop.
 
