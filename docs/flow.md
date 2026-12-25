@@ -43,12 +43,12 @@ You can drive this yourself and resume with `asf:pickup`, or hand approved work 
   <img alt="The review loop: rate the risk, route the reviewers, a blind round 1, triage and fixes, and at high risk a round 2 that checks the fixes" src="images/flow-review-light.png">
 </picture>
 
-`asf:inspect` runs the review. The reviewers are blind: they see the change and the requirements, never the plan or the author's reasoning.
+`asf:inspect` runs the review. The reviewers are blind: they see the change, the requirements and what you already settled, never the plan or the author's reasoning. A project can add its own rules for them, in a file named by `review.rules`: what is a blocker there, what to always check and what to skip. They read the base branch's copy, so a change cannot loosen its own review.
 
 1. **Rate the risk.** It is high only when the change itself does something on a fixed list: access, secrets, money, stored data, hostile input, a contract with outside code, or concurrency.
 2. **Route.** The risk, and what the change touches, decide which reviewers run, and with which model and effort.
 3. **Round 1.** One general reviewer: *fresh-eyes*, or *adversarial* at high risk. The *ui*, *security* and *data* reviewers join when the change touches their area; a small change gets no *ui* reviewer.
-4. **Triage and fix.** Real findings are fixed. The others are dropped, each with a reason on record.
+4. **Triage and fix.** Real findings are fixed. The others are dropped, each with a reason on record. The session that fixes may have written the code, so it cannot drop a blocker or a should-fix alone: a fresh reviewer has to agree.
 5. **Round 2, at high risk only.** If round 1 led to fixes, one reviewer checks those fixes.
 
 Whatever is still open at the end goes in the report.

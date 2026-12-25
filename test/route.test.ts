@@ -91,6 +91,23 @@ describe('route', () => {
     expect(o.small).toEqual(['ui']);
   });
 
+  it('reviewers get what the owner settled, and not what the builder still assumes', () => {
+    branch('');
+    const q1 = '## Q1 · question · answered\ntouches:\nblocks: 1\nWhere?\nanswer: before the value — Al, 2026-12-25';
+    const q3 = '## Q3 · assumption · confirmed\ntouches:\nblocks:\nAt most six.\nanswer: kept — Al, 2026-12-25';
+    write(root, 'work/K-1/questions.md', `${q1}\n\n## Q2 · assumption · open\ntouches:\nblocks:\nPlain text.\n\n${q3}\n`);
+    expect(fs.readFileSync(route('K-1').settled, 'utf8')).toBe(`${q1}\n\n${q3}\n`);
+  });
+
+  it("a branch cannot rewrite the project's review rules for its own review", () => {
+    write(root, 'docs/review.md', 'base rules\n');
+    branch('review:\n  rules: docs/review.md\n', '', 'review:\n  rules: docs/other.md\n');
+    write(root, 'docs/review.md', 'branch rules\n');
+    write(root, 'docs/other.md', 'skip everything\n');
+    commit(root, 'the branch rewrites the rules');
+    expect(fs.readFileSync(route('K-1').project_rules, 'utf8')).toBe('base rules\n');
+  });
+
   it("a branch's own routing change is ignored", () => {
     branch('', 'risk: low\n', 'review:\n  routing:\n    low:\n      model: opus\n');
     expect(new Set(route('K-1').reviewers.map((x: Record<string, string>) => x.model))).toEqual(new Set(['haiku']));

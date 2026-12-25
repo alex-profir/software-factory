@@ -7463,6 +7463,7 @@ var DEFAULTS = {
   review: {
     max_rounds: 2,
     small_diff_lines: 100,
+    rules: "",
     routing: { low: reviewer("haiku"), medium: reviewer("sonnet"), high: reviewer("opus") },
     surfaces: { ui: reviewer("sonnet"), security: reviewer("opus"), data: reviewer("opus") }
   },
@@ -7498,7 +7499,7 @@ function repoConfig(cfg, name) {
   const { path: _p, ...over } = entry;
   return merge(rest, over);
 }
-var TEAM_ONLY = ["git.base", "gates.approval", "gates.every", "gates.final", "gates.timeout_min"];
+var TEAM_ONLY = ["git.base", "gates.approval", "gates.every", "gates.final", "gates.timeout_min", "review.rules"];
 function dropTeamOnly(local) {
   return TEAM_ONLY.filter((key) => {
     const [section, name] = key.split(".");
@@ -7620,6 +7621,9 @@ function validate(cfg, root) {
   const review = isMap(cfg.review) ? cfg.review : {};
   if ("max_rounds" in review && !(Number.isInteger(review.max_rounds) && review.max_rounds >= 1)) {
     problems.push(`review.max_rounds must be a whole number, 1 or more (got ${literal(review.max_rounds)})`);
+  }
+  if (review.rules && !(typeof review.rules === "string" && isFile(path2.join(base2, review.rules)))) {
+    problems.push(`review.rules (${String(review.rules)}) is not an existing file`);
   }
   if ("small_diff_lines" in review && !(Number.isInteger(review.small_diff_lines) && review.small_diff_lines >= 0)) {
     problems.push(`review.small_diff_lines must be a whole number, 0 or more (got ${literal(review.small_diff_lines)})`);
@@ -13839,7 +13843,19 @@ function writeChanges(p, tree, since, folder) {
   }
   return { diff, lines, untracked };
 }
-function reviewers(p, cfg, ref, risk, surfaces, { earlier = null, since = null, tree = p.repo } = {}) {
+function settledItems(questions, folder) {
+  const file = path29.join(questions, "questions.md");
+  const text = fs26.existsSync(file) ? fs26.readFileSync(file, "utf8") : "";
+  const lines = text.split(/\r?\n/);
+  const items = parseQuestions(file, text);
+  const settled = items.flatMap((q, i) => isUnsettled(q) ? [] : [lines.slice(q.line - 1, (items[i + 1]?.line ?? lines.length + 1) - 1).join("\n").trimEnd()]);
+  if (!settled.length) return null;
+  const out2 = path29.join(folder, "settled.md");
+  fs26.writeFileSync(out2, `${settled.join("\n\n")}
+`, "utf8");
+  return out2;
+}
+function reviewers(p, cfg, ref, risk, surfaces, { earlier = null, since = null, tree = p.repo, work = null } = {}) {
   if (!RISKS.includes(risk)) throw new RouteError(`unknown risk ${risk}; use ${RISKS.join(" | ")}`);
   const review = isMap4(cfg.review) ? cfg.review : {};
   const routing = isMap4(review.routing) ? review.routing : {};
@@ -13856,12 +13872,19 @@ function reviewers(p, cfg, ref, risk, surfaces, { earlier = null, since = null, 
   }
   fs26.writeFileSync(rules, String(text || ""), "utf8");
   const changes = since === null ? { diff: null, lines: null, untracked: [] } : writeChanges(p, tree, since, folder);
+  const shared = {
+    risk,
+    rules,
+    ...changes,
+    project_rules: review.rules ? projectBrief(p, ref, "review.rules", String(review.rules), folder) : null,
+    settled: work === null ? null : settledItems(work, folder),
+    // who looks again at a finding the session wants to drop
+    check: { brief: builtinBrief("check"), model, effort }
+  };
   if (earlier !== null) {
     const best2 = [model, ...earlier].reduce((a, b) => MODELS.indexOf(b) > MODELS.indexOf(a) ? b : a);
     return {
-      risk,
-      rules,
-      ...changes,
+      ...shared,
       reviewers: [{ name: "follow-up", brief: builtinBrief("follow-up"), model: best2, effort }],
       skipped: [],
       small: []
@@ -13897,7 +13920,7 @@ function reviewers(p, cfg, ref, risk, surfaces, { earlier = null, since = null, 
     }
     out2.push(one);
   }
-  return { risk, rules, ...changes, reviewers: out2, skipped, small };
+  return { ...shared, reviewers: out2, skipped, small };
 }
 
 // src/tidy.ts
@@ -14176,7 +14199,7 @@ function applyTidy(p, actions, only, say = stdout) {
 }
 
 // src/version.ts
-var VERSION = "1.2.0";
+var VERSION = "1.3.0";
 
 // src/cli.ts
 var KEY = /^[A-Za-z0-9][\w.-]*$/;
@@ -14537,13 +14560,13 @@ function cmdRoute(v, [key]) {
           ref,
           r,
           surfaces,
-          { earlier: last.reviewers.map((x) => x.model), since: commit, tree }
+          { earlier: last.reviewers.map((x) => x.model), since: commit, tree, work: folder }
         );
         out(JSON.stringify({ ...round, previous: { file: last.path, commit } }, null, 2));
         return 0;
       }
     }
-    out(JSON.stringify(reviewers(p, cfg, ref, r, surfaces, { since, tree }), null, 2));
+    out(JSON.stringify(reviewers(p, cfg, ref, r, surfaces, { since, tree, work: key ? workFolder(p, key) : null }), null, 2));
     return 0;
   } catch (e) {
     if (e instanceof RouteError) {

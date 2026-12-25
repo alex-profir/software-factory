@@ -8,6 +8,7 @@ import { GateRefused } from './errors.ts';
 import { git } from './git.ts';
 import { referencesDir } from './kit.ts';
 import { type Project, baseConfig } from './store.ts';
+import { isUnsettled, parseQuestions } from './work.ts';
 
 export const PREVIEW_PORT = 4317;
 
@@ -117,9 +118,25 @@ function writeChanges(p: Project, tree: string, since: string, folder: string) {
   return { diff, lines, untracked };
 }
 
+/** The items of the key's questions.md the owner settled, as written there, in a file for the reviewers; null when
+ * there is none. An item still open is the builder's own choice, and stays out. */
+function settledItems(questions: string, folder: string): string | null {
+  const file = path.join(questions, 'questions.md');
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const lines = text.split(/\r?\n/);
+  const items = parseQuestions(file, text);
+  const settled = items.flatMap((q, i) => (isUnsettled(q) ? []
+    : [lines.slice(q.line - 1, (items[i + 1]?.line ?? lines.length + 1) - 1).join('\n').trimEnd()]));
+  if (!settled.length) return null;
+  const out = path.join(folder, 'settled.md');
+  fs.writeFileSync(out, `${settled.join('\n\n')}\n`, 'utf8');
+  return out;
+}
+
 /** The reviewers for `risk` and `surfaces` under `cfg`, the base config read at `ref` (null: working tree). */
 export function reviewers(p: Project, cfg: Config, ref: string | null, risk: string, surfaces: string[],
-  { earlier = null, since = null, tree = p.repo }: { earlier?: string[] | null; since?: string | null; tree?: string } = {}) {
+  { earlier = null, since = null, tree = p.repo, work = null }: { earlier?: string[] | null; since?: string | null; tree?: string;
+    /** the key's work folder */ work?: string | null } = {}) {
   if (!RISKS.includes(risk)) throw new RouteError(`unknown risk ${risk}; use ${RISKS.join(' | ')}`);
   const review = isMap(cfg.review) ? cfg.review : {};
   const routing = isMap(review.routing) ? review.routing : {};
@@ -136,10 +153,18 @@ export function reviewers(p: Project, cfg: Config, ref: string | null, risk: str
   fs.writeFileSync(rules, String(text || ''), 'utf8');
   const changes = since === null ? { diff: null, lines: null, untracked: [] } : writeChanges(p, tree, since, folder);
 
+  const shared = {
+    risk, rules, ...changes,
+    project_rules: review.rules ? projectBrief(p, ref, 'review.rules', String(review.rules), folder) : null,
+    settled: work === null ? null : settledItems(work, folder),
+    // who looks again at a finding the session wants to drop
+    check: { brief: builtinBrief('check'), model, effort },
+  };
+
   if (earlier !== null) {
     // a later round: one reviewer checks the last round's findings, on a model no weaker than any that raised them
     const best = [model, ...earlier].reduce((a, b) => (MODELS.indexOf(b) > MODELS.indexOf(a) ? b : a));
-    return { risk, rules, ...changes, reviewers: [{ name: 'follow-up', brief: builtinBrief('follow-up'), model: best, effort }],
+    return { ...shared, reviewers: [{ name: 'follow-up', brief: builtinBrief('follow-up'), model: best, effort }],
       skipped: [], small: [] };
   }
 
@@ -175,5 +200,5 @@ export function reviewers(p: Project, cfg: Config, ref: string | null, risk: str
     }
     out.push(one);
   }
-  return { risk, rules, ...changes, reviewers: out, skipped, small };
+  return { ...shared, reviewers: out, skipped, small };
 }

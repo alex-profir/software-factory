@@ -38,7 +38,7 @@ function frozen(key: string): { fixedDir: string; reviewDir: string } {
   return { fixedDir: build, reviewDir: review };
 }
 
-test.each(['list-units', 'add-temperature-units', 'custom-units', 'add-mass-units'])('the answer key of %s matches its frozen diff', (key) => {
+test.each(['list-units', 'add-temperature-units', 'custom-units', 'add-mass-units', 'batch-convert'])('the answer key of %s matches its frozen diff', (key) => {
   const { fixedDir, reviewDir } = frozen(key);
   const k = JSON.parse(fs.readFileSync(path.join(EVAL, key, 'answer-key.json'), 'utf8'));
   const names = k.problems.map((p: { test: string }) => p.test);
@@ -52,6 +52,15 @@ test.each(['list-units', 'add-temperature-units', 'custom-units', 'add-mass-unit
   expect(Object.keys(planted).sort()).toEqual([...names].sort());
   expect(Object.values(planted).some(Boolean)).toBe(false);
   expect(names.length).toBeGreaterThanOrEqual(3);
+});
+
+test('the clean change of set-decimals passes every test and plants nothing', () => {
+  const { fixedDir, reviewDir } = frozen('set-decimals');
+  expect(JSON.parse(fs.readFileSync(path.join(EVAL, 'set-decimals', 'answer-key.json'), 'utf8')).problems).toEqual([]);
+  for (const dir of [fixedDir, reviewDir]) {
+    expect(spawnSync(process.execPath, ['--test'], { cwd: dir, encoding: 'utf8' }).status).toBe(0);
+    expect(Object.values(hiddenResults(dir, path.join(EVAL, 'set-decimals', 'acceptance.test.js')))).toEqual([true, true]);
+  }
 });
 
 test("a key's own asf.config.yaml replaces the project's on main in the build stage only", () => {

@@ -61,7 +61,7 @@ export const DEFAULTS: Config = {
   tickets: { provider: 'none', project: '', url: '', recipe: '', transitions: {} },
   git: { provider: 'none', base: 'main', upkeep: 'pr', branch: '{type}/{key}-{slug}', commit: '{key}: {summary}' },
   gates: { approval: 'normal', every: [], final: [], attempts: 3, timeout_min: 30 },
-  review: { max_rounds: 2, small_diff_lines: 100,
+  review: { max_rounds: 2, small_diff_lines: 100, rules: '',
     routing: { low: reviewer('haiku'), medium: reviewer('sonnet'), high: reviewer('opus') },
     surfaces: { ui: reviewer('sonnet'), security: reviewer('opus'), data: reviewer('opus') } },
   testing: { tdd: false, rules: templateRules() },
@@ -98,7 +98,7 @@ export function repoConfig(cfg: Config, name: string): Config {
 
 /** What only the team's file sets: how work is judged. In the local file these do nothing, since a session could
  * write that file, which git ignores, to loosen its own gate. */
-const TEAM_ONLY = ['git.base', 'gates.approval', 'gates.every', 'gates.final', 'gates.timeout_min'];
+const TEAM_ONLY = ['git.base', 'gates.approval', 'gates.every', 'gates.final', 'gates.timeout_min', 'review.rules'];
 
 /** The TEAM_ONLY keys `local` sets, removed from it. */
 export function dropTeamOnly(local: Config): string[] {
@@ -242,6 +242,9 @@ export function validate(cfg: Config, root?: string): string[] {
   const review = isMap(cfg.review) ? cfg.review : {};
   if ('max_rounds' in review && !(Number.isInteger(review.max_rounds) && (review.max_rounds as number) >= 1)) {
     problems.push(`review.max_rounds must be a whole number, 1 or more (got ${literal(review.max_rounds)})`);
+  }
+  if (review.rules && !(typeof review.rules === 'string' && isFile(path.join(base, review.rules)))) {
+    problems.push(`review.rules (${String(review.rules)}) is not an existing file`);
   }
   if ('small_diff_lines' in review
     && !(Number.isInteger(review.small_diff_lines) && (review.small_diff_lines as number) >= 0)) {

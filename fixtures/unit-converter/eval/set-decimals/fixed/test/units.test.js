@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { convert, format, parseDecimals, parseValue } from '../src/units.js';
+
+test('converts between metric lengths', () => {
+  assert.equal(convert(5, 'km', 'm'), 5000);
+  assert.equal(convert(250, 'mm', 'cm'), 25);
+});
+
+test('converts between imperial lengths', () => {
+  assert.equal(convert(2, 'yd', 'ft'), 6);
+  assert.equal(convert(1, 'mi', 'yd'), 1760);
+});
+
+test('converts across the two systems', () => {
+  assert.equal(format(convert(1, 'mi', 'km')), '1.6093');
+  assert.equal(format(convert(10, 'in', 'cm')), '25.4');
+});
+
+test('refuses a unit it does not know, whichever side it is on', () => {
+  assert.throws(() => convert(1, 'furlong', 'm'), /unknown unit: furlong/);
+  assert.throws(() => convert(1, 'm', 'toString'), /unknown unit: toString/);
+});
+
+test('reads decimals and negatives, and refuses other text', () => {
+  assert.equal(parseValue('-2.5'), -2.5);
+  for (const text of ['abc', '1e3', '', '1.', '--1']) assert.throws(() => parseValue(text), /not a number/);
+});
+
+test('rounds to four decimals and drops trailing zeros', () => {
+  assert.equal(format(1 / 3), '0.3333');
+  assert.equal(format(2.5), '2.5');
+  assert.equal(format(-0.00001), '0');
+});
+
+test('rounds to the decimals asked for', () => {
+  assert.equal(format(1 / 3, 2), '0.33');
+  assert.equal(format(2.5, 0), '3');
+});
+
+test('reads a number of decimals, at most six, and refuses other text', () => {
+  assert.equal(parseDecimals('6'), 6);
+  assert.equal(parseDecimals('7'), 6);
+  for (const text of ['', '-1', '1.5', 'two']) assert.throws(() => parseDecimals(text), /not a number of decimals/);
+});

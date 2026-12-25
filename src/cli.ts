@@ -406,12 +406,12 @@ function cmdRoute(v: Values, [key]: string[]): number {
       // after a rebase a diff from the old commit would hold the base branch's changes too: a full round then
       if (inHistory(tree, commit)) {
         const round = reviewers(p, cfg, ref, r, surfaces,
-          { earlier: last.reviewers.map((x) => x.model), since: commit, tree });
+          { earlier: last.reviewers.map((x) => x.model), since: commit, tree, work: folder });
         out(JSON.stringify({ ...round, previous: { file: last.path, commit } }, null, 2));
         return 0;
       }
     }
-    out(JSON.stringify(reviewers(p, cfg, ref, r, surfaces, { since, tree }), null, 2));
+    out(JSON.stringify(reviewers(p, cfg, ref, r, surfaces, { since, tree, work: key ? workFolder(p, key) : null }), null, 2));
     return 0;
   } catch (e) {
     if (e instanceof RouteError) {
