@@ -23,7 +23,7 @@ The tool was built under the working name Bench, and the eval result in `docs/ev
 
 ```sh
 pnpm eval probe                     # one tiny session: does a clean session run with only this plugin? Reports its apiKeySource (none: the plan login)
-pnpm eval run review --runs 3       # 3 trials of a stage (build, review, e2e); --candidate <checkout> tests another one
+pnpm eval run review --runs 3       # 3 trials of a stage (build, review, e2e, answer); --candidate <checkout> tests another one
 pnpm eval compare <best>... <cand>  # the keep-or-revert verdict, as JSON; the best may span several folders
 ```
 

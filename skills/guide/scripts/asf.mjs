@@ -7373,9 +7373,10 @@ import path31 from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-// src/budget.ts
-import fs7 from "node:fs";
-import path8 from "node:path";
+// src/git.ts
+import { spawn, spawnSync } from "node:child_process";
+import fs3 from "node:fs";
+import path3 from "node:path";
 
 // src/config.ts
 var import_yaml = __toESM(require_dist(), 1);
@@ -7718,23 +7719,7 @@ function findCommitted(start, stop) {
   }
 }
 
-// src/store.ts
-import { spawnSync as spawnSync2 } from "node:child_process";
-import fs6 from "node:fs";
-import path7 from "node:path";
-
-// src/errors.ts
-var GateRefused = class extends Error {
-};
-var GateStopped = class extends Error {
-};
-var NotSetUp = class extends Error {
-};
-
 // src/git.ts
-import { spawn, spawnSync } from "node:child_process";
-import fs3 from "node:fs";
-import path3 from "node:path";
 var GitError = class extends Error {
   stderr;
   code;
@@ -7997,31 +7982,93 @@ function beats(pr, old) {
   return a !== b ? a : pr.number > old.number;
 }
 
+// src/inbox.ts
+import fs4 from "node:fs";
+import path4 from "node:path";
+var NAME = /^(Q(\d+))\.json$/;
+function inboxDir(runs, key) {
+  return path4.join(runs, `${key}.inbox`);
+}
+function writeInbox(runs, key, e) {
+  const dir = inboxDir(runs, key);
+  fs4.mkdirSync(dir, { recursive: true });
+  const tmp = path4.join(dir, `.${e.id}.json.${process.pid}.tmp`);
+  fs4.writeFileSync(tmp, JSON.stringify(e, null, 2) + "\n", "utf8");
+  fs4.renameSync(tmp, path4.join(dir, `${e.id}.json`));
+}
+var VERDICTS = { question: ["answered"], assumption: ["confirmed", "overturned"] };
+function usable(e, id) {
+  if (e === null || typeof e !== "object") return false;
+  const { id: given, kind, verdict, way, text } = e;
+  return given === id && typeof kind === "string" && Object.hasOwn(VERDICTS, kind) && typeof verdict === "string" && VERDICTS[kind].includes(verdict) && (way === "record" || way === "apply") && typeof text === "string";
+}
+function readInbox(runs, key) {
+  let names2;
+  try {
+    names2 = fs4.readdirSync(inboxDir(runs, key));
+  } catch {
+    return [];
+  }
+  const found = [];
+  for (const name of names2) {
+    const m = NAME.exec(name);
+    if (!m) continue;
+    try {
+      const e = JSON.parse(fs4.readFileSync(path4.join(inboxDir(runs, key), name), "utf8"));
+      if (usable(e, m[1])) found.push([parseInt(m[2], 10), e]);
+    } catch {
+    }
+  }
+  return found.sort((a, b) => a[0] - b[0]).map(([, e]) => e);
+}
+function removeInbox(runs, key, id) {
+  fs4.rmSync(path4.join(inboxDir(runs, key), `${id}.json`), { force: true });
+}
+function refuseInbox(runs, key, why2) {
+  for (const e of readInbox(runs, key)) writeInbox(runs, key, { ...e, refused: why2 });
+}
+
+// src/questions.ts
+import path9 from "node:path";
+
+// src/store.ts
+import { spawnSync as spawnSync2 } from "node:child_process";
+import fs7 from "node:fs";
+import path8 from "node:path";
+
+// src/errors.ts
+var GateRefused = class extends Error {
+};
+var GateStopped = class extends Error {
+};
+var NotSetUp = class extends Error {
+};
+
 // src/home.ts
 var import_yaml2 = __toESM(require_dist(), 1);
-import fs4 from "node:fs";
+import fs5 from "node:fs";
 import os from "node:os";
-import path4 from "node:path";
+import path5 from "node:path";
 var ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 function isProjectId(id) {
   return ID_RE.test(id);
 }
 function asfHome(env = process.env) {
-  const value = env.ASF_HOME || path4.join(os.homedir(), ".asf");
-  if (!path4.isAbsolute(value)) throw new NotSetUp(`ASF_HOME must be an absolute path (got ${value})`);
+  const value = env.ASF_HOME || path5.join(os.homedir(), ".asf");
+  if (!path5.isAbsolute(value)) throw new NotSetUp(`ASF_HOME must be an absolute path (got ${value})`);
   try {
-    return fs4.realpathSync(value);
+    return fs5.realpathSync(value);
   } catch {
-    return path4.normalize(value);
+    return path5.normalize(value);
   }
 }
 function projectDir(home, id) {
-  return path4.join(home, "projects", id);
+  return path5.join(home, "projects", id);
 }
 function workspaceClaims(home) {
   let ids;
   try {
-    ids = fs4.readdirSync(path4.join(home, "projects")).sort();
+    ids = fs5.readdirSync(path5.join(home, "projects")).sort();
   } catch {
     return [];
   }
@@ -8029,20 +8076,20 @@ function workspaceClaims(home) {
   for (const id of ids.filter(isProjectId)) {
     let workspace;
     try {
-      const text = fs4.readFileSync(path4.join(projectDir(home, id), "config.yaml"), "utf8");
+      const text = fs5.readFileSync(path5.join(projectDir(home, id), "config.yaml"), "utf8");
       workspace = parseConfigText("config.yaml", text).workspace;
     } catch {
       continue;
     }
-    if (typeof workspace === "string" && path4.isAbsolute(workspace)) claims.push({ id, workspace: resolvePath(workspace) });
+    if (typeof workspace === "string" && path5.isAbsolute(workspace)) claims.push({ id, workspace: resolvePath(workspace) });
   }
   return claims;
 }
 function claimedBy(home, dir) {
   let best2 = null;
   for (const claim of workspaceClaims(home)) {
-    const rel2 = path4.relative(claim.workspace, dir);
-    if (rel2 === ".." || rel2.startsWith(".." + path4.sep) || path4.isAbsolute(rel2)) continue;
+    const rel2 = path5.relative(claim.workspace, dir);
+    if (rel2 === ".." || rel2.startsWith(".." + path5.sep) || path5.isAbsolute(rel2)) continue;
     if (best2 === null || claim.workspace.length > best2.workspace.length) best2 = claim;
   }
   return best2;
@@ -8050,21 +8097,21 @@ function claimedBy(home, dir) {
 function gitTop(dir) {
   const top = git(["rev-parse", "--show-toplevel"], dir, false);
   if (!top) throw new NotSetUp("not in a git repo; link a project from inside one");
-  return fs4.realpathSync(top);
+  return fs5.realpathSync(top);
 }
 function ensureHome(home) {
-  if (fs4.existsSync(path4.join(home, ".git"))) return;
-  fs4.mkdirSync(home, { recursive: true });
+  if (fs5.existsSync(path5.join(home, ".git"))) return;
+  fs5.mkdirSync(home, { recursive: true });
   git(["init", "-q"], home);
-  fs4.writeFileSync(path4.join(home, ".gitignore"), ".DS_Store\n", "utf8");
+  fs5.writeFileSync(path5.join(home, ".gitignore"), ".DS_Store\n", "utf8");
   git(["add", "--", ".gitignore"], home);
   git(["commit", "-q", "--no-verify", "-m", "Start the home", "--", ".gitignore"], home);
 }
 function homeOf(p) {
-  return path4.dirname(path4.dirname(p.dataRoot));
+  return path5.dirname(path5.dirname(p.dataRoot));
 }
 function homeRel(home, paths) {
-  return paths.map((f) => path4.relative(home, f).split(path4.sep).join("/"));
+  return paths.map((f) => path5.relative(home, f).split(path5.sep).join("/"));
 }
 function saveDir(home, paths, message) {
   const rel2 = homeRel(home, paths);
@@ -8079,32 +8126,32 @@ function unstage(p, paths) {
 function repoName(top) {
   const gitDir = git(["rev-parse", "--absolute-git-dir"], top);
   const common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], top);
-  if (gitDir === common) return path4.basename(top);
-  return path4.basename(worktrees(top)[0].path).replace(/\.git$/, "");
+  if (gitDir === common) return path5.basename(top);
+  return path5.basename(worktrees(top)[0].path).replace(/\.git$/, "");
 }
 function editConfig(file, edits) {
-  const doc = (0, import_yaml2.parseDocument)(fs4.readFileSync(file, "utf8"));
+  const doc = (0, import_yaml2.parseDocument)(fs5.readFileSync(file, "utf8"));
   for (const [keys, value] of edits) doc.setIn(keys, value);
-  fs4.writeFileSync(file, String(doc), "utf8");
+  fs5.writeFileSync(file, String(doc), "utf8");
 }
 function createProject(home, id, specs, edits, during = () => {
 }, undo = () => {
 }) {
   ensureHome(home);
   const dir = projectDir(home, id);
-  let template = fs4.readFileSync(path4.join(referencesDir(), "config-template.yaml"), "utf8");
+  let template = fs5.readFileSync(path5.join(referencesDir(), "config-template.yaml"), "utf8");
   if (!specs) template = template.replace(/^(specs:\n {2}enabled: )true/m, "$1false");
   try {
-    fs4.mkdirSync(path4.join(dir, "work"), { recursive: true });
-    if (specs) fs4.mkdirSync(path4.join(dir, "specs"), { recursive: true });
-    fs4.writeFileSync(path4.join(dir, "config.yaml"), template, "utf8");
-    if (edits.length) editConfig(path4.join(dir, "config.yaml"), edits);
+    fs5.mkdirSync(path5.join(dir, "work"), { recursive: true });
+    if (specs) fs5.mkdirSync(path5.join(dir, "specs"), { recursive: true });
+    fs5.writeFileSync(path5.join(dir, "config.yaml"), template, "utf8");
+    if (edits.length) editConfig(path5.join(dir, "config.yaml"), edits);
     during();
     saveDir(home, [dir], `Add project ${id}`);
   } catch (e) {
     undo();
     git(["reset", "-q", "--", ...homeRel(home, [dir])], home, false);
-    fs4.rmSync(dir, { recursive: true, force: true });
+    fs5.rmSync(dir, { recursive: true, force: true });
     throw e;
   }
 }
@@ -8113,8 +8160,8 @@ function newId(home, id, base2) {
     if (!ID_RE.test(id)) {
       throw new NotSetUp(`${id} is not a project id: use up to 64 letters, digits, '.', '_' or '-', starting with a letter or digit`);
     }
-    if (fs4.existsSync(projectDir(home, id))) {
-      throw new NotSetUp(`project ${id} already exists in ${path4.join(home, "projects")}; run asf link ${id}`);
+    if (fs5.existsSync(projectDir(home, id))) {
+      throw new NotSetUp(`project ${id} already exists in ${path5.join(home, "projects")}; run asf link ${id}`);
     }
     return id;
   }
@@ -8122,15 +8169,15 @@ function newId(home, id, base2) {
     throw new NotSetUp(`the folder name ${base2} is not a project id; run asf link <id> --new`);
   }
   let made = base2;
-  for (let n = 2; fs4.existsSync(projectDir(home, made)); n++) made = `${base2}-${n}`;
+  for (let n = 2; fs5.existsSync(projectDir(home, made)); n++) made = `${base2}-${n}`;
   return made;
 }
 function link(cwd, id, opts, env = process.env) {
   const top = gitTop(cwd);
-  const committed = findCommitted(fs4.realpathSync(cwd), top);
+  const committed = findCommitted(fs5.realpathSync(cwd), top);
   if (committed !== null) {
-    const file = path4.join(committed, TEAM_FILE);
-    const shown3 = path4.relative(top, file).startsWith("..") ? file : path4.relative(top, file);
+    const file = path5.join(committed, TEAM_FILE);
+    const shown3 = path5.relative(top, file).startsWith("..") ? file : path5.relative(top, file);
     throw new NotSetUp(`this repo has a committed config (${shown3}); a project lives in one place`);
   }
   const home = asfHome(env);
@@ -8139,8 +8186,8 @@ function link(cwd, id, opts, env = process.env) {
     if (!ID_RE.test(id)) {
       throw new NotSetUp(`${id} is not a project id: use up to 64 letters, digits, '.', '_' or '-', starting with a letter or digit`);
     }
-    if (!fs4.existsSync(projectDir(home, id))) {
-      throw new NotSetUp(`no project ${id} in ${path4.join(home, "projects")}; run asf link ${id} --new`);
+    if (!fs5.existsSync(projectDir(home, id))) {
+      throw new NotSetUp(`no project ${id} in ${path5.join(home, "projects")}; run asf link ${id} --new`);
     }
   } else {
     id = newId(home, id, repoName(top));
@@ -8163,14 +8210,14 @@ function claimOf(top) {
   return id ? `asf.project is ${id}` : null;
 }
 function linkWorkspace(cwd, id, opts, env = process.env) {
-  const ws = fs4.realpathSync(cwd);
+  const ws = fs5.realpathSync(cwd);
   if (git(["rev-parse", "--show-toplevel"], ws, false)) {
     throw new NotSetUp("a workspace folder holds the repos and is not one; run this in the folder above them");
   }
   const repos = [];
-  for (const entry of fs4.readdirSync(ws, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
-    const dir = path4.join(ws, entry.name);
-    if (!fs4.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) continue;
+  for (const entry of fs5.readdirSync(ws, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
+    const dir = path5.join(ws, entry.name);
+    if (!fs5.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) continue;
     const gitDir = git(["rev-parse", "--absolute-git-dir"], dir, false);
     const common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], dir, false);
     if (!gitDir || gitDir !== common) continue;
@@ -8178,18 +8225,18 @@ function linkWorkspace(cwd, id, opts, env = process.env) {
   }
   if (!repos.length) throw new NotSetUp(`no git repos in the folders directly below ${cwd}`);
   for (const r of repos) {
-    const what = claimOf(path4.join(ws, r.folder));
+    const what = claimOf(path5.join(ws, r.folder));
     if (what !== null) throw new NotSetUp(`${r.folder} already belongs to a project (${what}); a repo lives in one project`);
   }
   const home = asfHome(env);
-  const made = newId(home, id, path4.basename(ws));
+  const made = newId(home, id, path5.basename(ws));
   const set = [];
   createProject(home, made, opts.specs, [
     [["workspace"], ws],
     ...repos.map((r) => [["repos", r.name, "path"], r.folder])
   ], () => {
     for (const r of repos) {
-      const top = path4.join(ws, r.folder);
+      const top = path5.join(ws, r.folder);
       set.push(top);
       git(["config", "--local", "asf.project", made], top);
       git(["config", "--local", "asf.repo", r.name], top);
@@ -8207,34 +8254,34 @@ function linkRepo(cwd, id, name, env = process.env) {
   const main2 = resolvePath(worktrees(top)[0].path);
   const what = claimOf(main2);
   if (what !== null && what !== `asf.project is ${id}`) {
-    throw new NotSetUp(`${path4.basename(main2)} already belongs to a project (${what}); a repo lives in one project`);
+    throw new NotSetUp(`${path5.basename(main2)} already belongs to a project (${what}); a repo lives in one project`);
   }
   if (!REPO_NAME.test(name)) {
     throw new NotSetUp(`${name} is not a repo name: use up to 32 lower-case letters, digits or '-', starting with a letter or digit`);
   }
   const home = asfHome(env);
-  if (!ID_RE.test(id) || !fs4.existsSync(projectDir(home, id))) {
-    throw new NotSetUp(`no project ${id} in ${path4.join(home, "projects")}`);
+  if (!ID_RE.test(id) || !fs5.existsSync(projectDir(home, id))) {
+    throw new NotSetUp(`no project ${id} in ${path5.join(home, "projects")}`);
   }
-  const file = path4.join(projectDir(home, id), "config.yaml");
-  const before = fs4.readFileSync(file, "utf8");
+  const file = path5.join(projectDir(home, id), "config.yaml");
+  const before = fs5.readFileSync(file, "utf8");
   const workspace = parseConfigText("config.yaml", before).workspace;
-  if (typeof workspace !== "string" || !path4.isAbsolute(workspace)) {
+  if (typeof workspace !== "string" || !path5.isAbsolute(workspace)) {
     throw new NotSetUp(`project ${id} has no workspace; run asf link --new --workspace in the folder above its repos`);
   }
-  const rel2 = path4.relative(resolvePath(workspace), main2);
-  const inside2 = rel2 !== "" && rel2 !== ".." && !rel2.startsWith(".." + path4.sep) && !path4.isAbsolute(rel2);
+  const rel2 = path5.relative(resolvePath(workspace), main2);
+  const inside2 = rel2 !== "" && rel2 !== ".." && !rel2.startsWith(".." + path5.sep) && !path5.isAbsolute(rel2);
   try {
     editConfig(file, [[["repos", name, "path"], inside2 ? rel2 : main2]]);
     saveDir(home, [file], `Link repo ${name}`);
   } catch (e) {
-    fs4.writeFileSync(file, before, "utf8");
+    fs5.writeFileSync(file, before, "utf8");
     git(["reset", "-q", "--", ...homeRel(home, [file])], home, false);
     throw e;
   }
   git(["config", "--local", "asf.project", id], top);
   git(["config", "--local", "asf.repo", name], top);
-  return path4.basename(main2);
+  return path5.basename(main2);
 }
 function save(p, message, paths = [p.dataRoot]) {
   if (p.kind !== "private") throw new NotSetUp("save is for private projects; commit in the repo");
@@ -8242,11 +8289,11 @@ function save(p, message, paths = [p.dataRoot]) {
 }
 
 // src/work.ts
-import path6 from "node:path";
+import path7 from "node:path";
 
 // src/specs.ts
-import fs5 from "node:fs";
-import path5 from "node:path";
+import fs6 from "node:fs";
+import path6 from "node:path";
 var ID_RE2 = /\b([A-Z][A-Z0-9]{1,9})-(\d{3,})\b/g;
 var PREFIX_RE = /^[A-Z][A-Z0-9]{1,9}$/;
 var HEADING = /^###\s+([A-Z][A-Z0-9]{1,9})-(\d{3,})(?:\s+(.*?))?\s*$/;
@@ -8257,7 +8304,7 @@ function splitLines(text) {
 }
 function readLines(file) {
   try {
-    return splitLines(fs5.readFileSync(file).toString("utf8"));
+    return splitLines(fs6.readFileSync(file).toString("utf8"));
   } catch {
     return null;
   }
@@ -8304,19 +8351,19 @@ function parseSpec(file, text) {
       line: i + 1
     });
   });
-  return { area: path5.basename(file, path5.extname(file)), prefix, requirements: reqs, path: file };
+  return { area: path6.basename(file, path6.extname(file)), prefix, requirements: reqs, path: file };
 }
 function specFiles(dir) {
   let names2;
   try {
-    names2 = fs5.readdirSync(dir);
+    names2 = fs6.readdirSync(dir);
   } catch {
     return [];
   }
-  return names2.filter((n) => n.endsWith(".md") && !n.startsWith(".")).sort().map((n) => path5.join(dir, n)).filter((p) => fs5.statSync(p, { throwIfNoEntry: false })?.isFile());
+  return names2.filter((n) => n.endsWith(".md") && !n.startsWith(".")).sort().map((n) => path6.join(dir, n)).filter((p) => fs6.statSync(p, { throwIfNoEntry: false })?.isFile());
 }
 function loadSpecs(dir) {
-  return specFiles(dir).filter((p) => !path5.basename(p).startsWith("_")).map((p) => parseSpec(p));
+  return specFiles(dir).filter((p) => !path6.basename(p).startsWith("_")).map((p) => parseSpec(p));
 }
 function nextId(specs, prefix) {
   const used = specs.flatMap((s) => s.requirements.filter((r) => r.prefix === prefix).map((r) => r.number));
@@ -8343,7 +8390,7 @@ function list(value) {
   return value.split(",").map((p) => p.trim()).filter(Boolean);
 }
 function folderName(file) {
-  return path6.basename(path6.dirname(file));
+  return path7.basename(path7.dirname(file));
 }
 function makePlan(key, ttl, header, tasks, file, errors, doneMeans = []) {
   return {
@@ -8462,7 +8509,7 @@ function isUnsettled(q) {
 function parseReport(file) {
   const lines = readLines(file) ?? [];
   const head = title(lines);
-  const stem = path6.basename(file, path6.extname(file));
+  const stem = path7.basename(file, path7.extname(file));
   const key = head ? head[0] : stem !== "report" ? stem : folderName(file);
   const notDone = [];
   let section = "";
@@ -8491,7 +8538,7 @@ function parseReview(file, text) {
     round = parseInt(m[2], 10);
   } else {
     errors.push([1, "first line must be '# <KEY> review round <n>'"]);
-    const stem = /(\d+)$/.exec(path6.basename(file, path6.extname(file)));
+    const stem = /(\d+)$/.exec(path7.basename(file, path7.extname(file)));
     key = folderName(file);
     round = stem ? parseInt(stem[1], 10) : 0;
   }
@@ -8545,13 +8592,13 @@ function parseReview(file, text) {
 
 // src/store.ts
 function isFile2(p) {
-  return fs6.statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
+  return fs7.statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 function localFiles(dir) {
-  const here = path7.join(dir, LOCAL_FILE);
+  const here = path8.join(dir, LOCAL_FILE);
   const r = spawnSync2("git", ["rev-parse", "--git-common-dir"], { cwd: dir, encoding: "utf8" });
   if (r.status !== 0) return [here];
-  return [.../* @__PURE__ */ new Set([here, path7.join(path7.dirname(path7.resolve(dir, r.stdout.trim())), LOCAL_FILE)])];
+  return [.../* @__PURE__ */ new Set([here, path8.join(path8.dirname(path8.resolve(dir, r.stdout.trim())), LOCAL_FILE)])];
 }
 function localFile(dir) {
   return localFiles(dir).find(isFile2) ?? null;
@@ -8564,25 +8611,25 @@ function specsOn(cfg) {
   }
 }
 function specsDir(cfg, dir) {
-  return specsOn(cfg) ? path7.join(dir, setting(cfg, "paths.specs", "specs")) : null;
+  return specsOn(cfg) ? path8.join(dir, setting(cfg, "paths.specs", "specs")) : null;
 }
 function privateData(id, env) {
   const home = asfHome(env);
   const dataRoot = projectDir(home, id);
-  if (!fs6.statSync(dataRoot, { throwIfNoEntry: false })?.isDirectory()) {
+  if (!fs7.statSync(dataRoot, { throwIfNoEntry: false })?.isDirectory()) {
     throw new NotSetUp(`asf.project is ${id} but ${dataRoot} does not exist; set ASF_HOME, or run asf link ${id} --new`);
   }
-  const configPath = path7.join(dataRoot, "config.yaml");
+  const configPath = path8.join(dataRoot, "config.yaml");
   if (!isFile2(configPath)) throw new NotSetUp(`${configPath} does not exist; the project ${id} has no config`);
-  const projectCfg = loadLayers(fs6.readFileSync(configPath, "utf8"), "config.yaml", null);
+  const projectCfg = loadLayers(fs7.readFileSync(configPath, "utf8"), "config.yaml", null);
   const names2 = repoNames(projectCfg);
   const ws = projectCfg.workspace;
-  const workspace = names2.length && typeof ws === "string" && path7.isAbsolute(ws) ? resolvePath(ws) : null;
+  const workspace = names2.length && typeof ws === "string" && path8.isAbsolute(ws) ? resolvePath(ws) : null;
   const repos = names2.map((name) => {
     const raw = projectCfg.repos[name]?.path;
     const written = typeof raw === "string" ? raw : "";
-    const full = workspace === null || path7.isAbsolute(written) ? written : path7.join(workspace, written);
-    return { name, path: path7.isAbsolute(full) && fs6.existsSync(full) ? fs6.realpathSync(full) : full };
+    const full = workspace === null || path8.isAbsolute(written) ? written : path8.join(workspace, written);
+    return { name, path: path8.isAbsolute(full) && fs7.existsSync(full) ? fs7.realpathSync(full) : full };
   });
   return {
     dataRoot,
@@ -8590,8 +8637,8 @@ function privateData(id, env) {
     projectCfg,
     workspace,
     repos,
-    workDir: path7.join(dataRoot, "work"),
-    specsDir: specsOn(projectCfg) ? path7.join(dataRoot, "specs") : null
+    workDir: path8.join(dataRoot, "work"),
+    specsDir: specsOn(projectCfg) ? path8.join(dataRoot, "specs") : null
   };
 }
 function privateProject(start, id, env) {
@@ -8609,11 +8656,11 @@ function privateProject(start, id, env) {
     repoName2 = name;
     cfg = repoConfig(data.projectCfg, name);
   }
-  const repo = fs6.realpathSync(git(["rev-parse", "--show-toplevel"], start));
+  const repo = fs7.realpathSync(git(["rev-parse", "--show-toplevel"], start));
   const conflicts = [];
   const committed = findCommitted(start, repo);
   if (committed !== null) {
-    conflicts.push({ file: path7.join(committed, TEAM_FILE), message: `asf.project is ${id} in git config, and ${TEAM_FILE} is a committed config; keep one (git config --unset asf.project, or remove the file)` });
+    conflicts.push({ file: path8.join(committed, TEAM_FILE), message: `asf.project is ${id} in git config, and ${TEAM_FILE} is a committed config; keep one (git config --unset asf.project, or remove the file)` });
   }
   return { kind: "private", repo, id, cfg, conflicts, repoName: repoName2, ...data };
 }
@@ -8642,7 +8689,7 @@ function workspaceSession(start, env) {
   };
 }
 function findProject(cwd, env = process.env) {
-  const start = fs6.realpathSync(cwd);
+  const start = fs7.realpathSync(cwd);
   const id = git(["config", "--local", "--get", "asf.project"], start, false);
   if (id && !isProjectId(id)) {
     throw new NotSetUp(`asf.project is ${id}, which is not a project id; run asf link <id> to fix it`);
@@ -8657,13 +8704,13 @@ function findProject(cwd, env = process.env) {
   if (found === null) {
     throw new NotSetUp("no project here: no asf.project in git config and no asf.config.yaml here or in a parent folder; run the asf:setup skill");
   }
-  const topDir = top.status === 0 ? fs6.realpathSync(top.stdout.trim()) : found;
+  const topDir = top.status === 0 ? fs7.realpathSync(top.stdout.trim()) : found;
   if (topDir !== found) {
-    throw new NotSetUp(`${path7.join(found, TEAM_FILE)} is not at the root of this git repo (${topDir}); asf reads its config from the repo root, so move it there`);
+    throw new NotSetUp(`${path8.join(found, TEAM_FILE)} is not at the root of this git repo (${topDir}); asf reads its config from the repo root, so move it there`);
   }
-  const configPath = path7.join(found, TEAM_FILE);
+  const configPath = path8.join(found, TEAM_FILE);
   const conflicts = [];
-  const cfg = loadLayers(fs6.readFileSync(configPath, "utf8"), TEAM_FILE, localFile(found));
+  const cfg = loadLayers(fs7.readFileSync(configPath, "utf8"), TEAM_FILE, localFile(found));
   return {
     kind: "committed",
     repo: found,
@@ -8671,7 +8718,7 @@ function findProject(cwd, env = process.env) {
     id: null,
     configPath,
     cfg,
-    workDir: path7.join(found, setting(cfg, "paths.work", "work")),
+    workDir: path8.join(found, setting(cfg, "paths.work", "work")),
     specsDir: specsDir(cfg, found),
     conflicts,
     workspace: null,
@@ -8686,13 +8733,13 @@ function isWorkspaceSession(p) {
 function forRepo(p, name) {
   const entry = p.repos.find((r) => r.name === name);
   if (entry === void 0) throw new NotSetUp(notARepo(name, p.id, p.repos));
-  if (!path7.isAbsolute(entry.path) || !fs6.existsSync(entry.path)) {
+  if (!path8.isAbsolute(entry.path) || !fs7.existsSync(entry.path)) {
     throw new NotSetUp(`repo ${name} of project ${p.id} is at ${entry.path}, which does not exist; run asf link ${p.id} --repo ${name} in its new place`);
   }
   return { ...p, repo: entry.path, cfg: repoConfig(p.projectCfg, name), repoName: name };
 }
 function keyRepo(p, key) {
-  const file = path7.join(workFolder(p, key), "plan.md");
+  const file = path8.join(workFolder(p, key), "plan.md");
   if (!isFile2(file)) throw new NotSetUp(`no plan for ${key}`);
   return parsePlan(file).header.repo || null;
 }
@@ -8705,10 +8752,10 @@ function projectForKey(p, key) {
   return name === p.repoName ? p : forRepo(p, name);
 }
 function workFolder(p, key) {
-  return path7.join(p.workDir, key);
+  return path8.join(p.workDir, key);
 }
 function configAt(p, ref, label = ref) {
-  const name = path7.basename(p.configPath);
+  const name = path8.basename(p.configPath);
   const r = spawnSync2("git", ["show", `${ref}:${name}`], { cwd: p.repo, encoding: "utf8" });
   if (r.status !== 0) throw new ConfigError(0, `cannot read ${name} at ${label}: ${(r.stderr ?? "").trim()}`);
   return loadLayers(r.stdout, name, localFile(p.repo));
@@ -8751,10 +8798,10 @@ function baseConfig(p) {
 }
 function branchForKey(p, key) {
   if (p.kind === "private") {
-    const branch = parsePlan(path7.join(workFolder(p, key), "plan.md")).branch;
+    const branch = parsePlan(path8.join(workFolder(p, key), "plan.md")).branch;
     return branch && git(["rev-parse", "--verify", "-q", `refs/heads/${branch}`], p.repo, false) ? branch : null;
   }
-  const rel2 = `${path7.relative(p.repo, workFolder(p, key)).split(path7.sep).join("/")}/plan.md`;
+  const rel2 = `${path8.relative(p.repo, workFolder(p, key)).split(path8.sep).join("/")}/plan.md`;
   for (const branch of localBranches(p.repo)) {
     const text = git(["show", `refs/heads/${branch}:${rel2}`], p.repo, false);
     if (text && parsePlan(rel2, text).branch === branch) return branch;
@@ -8763,13 +8810,13 @@ function branchForKey(p, key) {
 }
 function gateExclude(p, key) {
   if (p.kind === "private") return null;
-  return path7.relative(p.repo, workFolder(p, key)).split(path7.sep).join("/");
+  return path8.relative(p.repo, workFolder(p, key)).split(path8.sep).join("/");
 }
 function writeRecord(p, cfg, key, summary, what, texts) {
   const files2 = Object.keys(texts);
-  const before = files2.map((f) => fs6.existsSync(f) ? fs6.readFileSync(f) : null);
-  for (const f of files2) fs6.writeFileSync(f, texts[f], "utf8");
-  const rel2 = files2.map((f) => path7.relative(p.repo, f));
+  const before = files2.map((f) => fs7.existsSync(f) ? fs7.readFileSync(f) : null);
+  for (const f of files2) fs7.writeFileSync(f, texts[f], "utf8");
+  const rel2 = files2.map((f) => path8.relative(p.repo, f));
   try {
     if (p.kind === "private") {
       save(p, `${key}: ${summary}`, files2);
@@ -8783,8 +8830,8 @@ function writeRecord(p, cfg, key, summary, what, texts) {
     else git(["reset", "-q", "--", ...rel2], p.repo, false);
     files2.forEach((f, i) => {
       const old = before[i];
-      if (old === null) fs6.rmSync(f, { force: true });
-      else fs6.writeFileSync(f, old);
+      if (old === null) fs7.rmSync(f, { force: true });
+      else fs7.writeFileSync(f, old);
     });
     throw new GateRefused(`could not ${p.kind === "private" ? "save" : "commit"} ${what}: ${why(e)}`);
   }
@@ -8795,13 +8842,13 @@ function rank(c) {
 }
 function readText(file) {
   try {
-    return fs6.readFileSync(file, "utf8");
+    return fs7.readFileSync(file, "utf8");
   } catch {
     return null;
   }
 }
 function posix(p) {
-  return p.split(path7.sep).join("/");
+  return p.split(path8.sep).join("/");
 }
 function privateCopies(p) {
   const out2 = [];
@@ -8810,36 +8857,36 @@ function privateCopies(p) {
     const branch = plan === null ? null : parsePlan("plan.md", plan).header.branch ?? null;
     out2.push({ key, branch, location: p.dataRoot, checkedOut: true, plan, questions, files: {} });
   };
-  if (p.specsDir !== null) add("specs", null, readText(path7.join(p.specsDir, "_questions.md")));
+  if (p.specsDir !== null) add("specs", null, readText(path8.join(p.specsDir, "_questions.md")));
   let names2 = [];
   try {
-    names2 = fs6.readdirSync(p.workDir).sort();
+    names2 = fs7.readdirSync(p.workDir).sort();
   } catch {
   }
   for (const name of names2) {
-    const d = path7.join(p.workDir, name);
-    add(name, readText(path7.join(d, "plan.md")), readText(path7.join(d, "questions.md")));
+    const d = path8.join(p.workDir, name);
+    add(name, readText(path8.join(d, "plan.md")), readText(path8.join(d, "questions.md")));
   }
   return out2;
 }
 function readCopies(p, opts = {}) {
   if (p.kind === "private") return privateCopies(p);
-  const work = posix(path7.relative(p.repo, p.workDir));
-  const specQs = p.specsDir === null ? null : posix(path7.relative(p.repo, path7.join(p.specsDir, "_questions.md")));
+  const work = posix(path8.relative(p.repo, p.workDir));
+  const specQs = p.specsDir === null ? null : posix(path8.relative(p.repo, path8.join(p.specsDir, "_questions.md")));
   const objects = opts.objects ?? new Objects();
   const trees = worktrees(p.repo);
   const out2 = [];
   for (const wt of trees) {
     const found = [];
-    if (specQs !== null) found.push(["specs", null, readText(path7.join(wt.path, specQs))]);
+    if (specQs !== null) found.push(["specs", null, readText(path8.join(wt.path, specQs))]);
     let names2 = [];
     try {
-      names2 = fs6.readdirSync(path7.join(wt.path, work)).sort();
+      names2 = fs7.readdirSync(path8.join(wt.path, work)).sort();
     } catch {
     }
     for (const name of names2) {
-      const d = path7.join(wt.path, work, name);
-      found.push([name, readText(path7.join(d, "plan.md")), readText(path7.join(d, "questions.md"))]);
+      const d = path8.join(wt.path, work, name);
+      found.push([name, readText(path8.join(d, "plan.md")), readText(path8.join(d, "questions.md"))]);
     }
     for (const [key, plan, qs] of found) {
       if (plan !== null || qs !== null) {
@@ -8881,7 +8928,330 @@ function readCopies(p, opts = {}) {
   return out2;
 }
 
+// src/questions.ts
+function compare(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const x = typeof a[i] === "boolean" ? Number(a[i]) : a[i];
+    const y = typeof b[i] === "boolean" ? Number(b[i]) : b[i];
+    if (x < y) return -1;
+    if (x > y) return 1;
+  }
+  return a.length - b.length;
+}
+function best(copies) {
+  const out2 = /* @__PURE__ */ new Map();
+  for (const c of copies) {
+    const old = out2.get(c.key);
+    if (!old || compare(rank(c), rank(old)) < 0) out2.set(c.key, c);
+  }
+  return [...out2.values()];
+}
+function source(p, c, name) {
+  const file = c.key === "specs" && p.specsDir !== null ? path9.join(p.specsDir, "_questions.md") : path9.join(p.workDir, c.key, name);
+  const rel2 = path9.relative(p.dataRoot, file);
+  return c.checkedOut ? path9.join(c.location, rel2) : `${c.location}:${rel2.split(path9.sep).join("/")}`;
+}
+function repoOf(c) {
+  return c.plan === null ? null : parsePlan("plan.md", c.plan).header.repo?.trim() || null;
+}
+function gather(p, copies) {
+  const found = /* @__PURE__ */ new Map();
+  for (const c of copies ?? readCopies(p)) {
+    for (const q of parseQuestions(source(p, c, "questions.md"), c.questions ?? "")) {
+      const r = [isUnsettled(q), ...rank(c)];
+      const k = JSON.stringify([c.key, q.id, c.key === "specs" ? q.title : ""]);
+      const old = found.get(k);
+      if (!old || compare(r, old[0]) < 0) {
+        found.set(k, [r, { key: c.key, question: q, location: c.location, checkedOut: c.checkedOut, repo: repoOf(c) }]);
+      }
+    }
+  }
+  const items = [...found.values()].map(([, i]) => i).filter((i) => isUnsettled(i.question));
+  const qnum = (q) => parseInt(q.id.slice(1), 10);
+  items.sort((a, b) => compare(
+    [a.question.kind !== "question", -a.question.blocks.length, a.key, qnum(a.question)],
+    [b.question.kind !== "question", -b.question.blocks.length, b.key, qnum(b.question)]
+  ));
+  return items;
+}
+function workList(p, copies) {
+  const all = copies ?? readCopies(p);
+  const items = gather(p, all);
+  return best(all.filter((c) => c.plan !== null)).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0).map((c) => {
+    const plan = parsePlan(source(p, c, "plan.md"), c.plan);
+    const [done, open2, blocked2] = progress(plan);
+    const mine = items.filter((i) => i.key === c.key).map((i) => i.question.kind);
+    return {
+      key: c.key,
+      status: plan.status,
+      size: plan.size,
+      branch: plan.branch,
+      repo: repoOf(c),
+      location: c.location,
+      done,
+      open: open2,
+      blocked: blocked2,
+      questions: mine.filter((k) => k === "question").length,
+      assumptions: mine.filter((k) => k === "assumption").length
+    };
+  });
+}
+
+// src/runner/locks.ts
+import fs9 from "node:fs";
+import path11 from "node:path";
+
+// src/status.ts
+import fs8 from "node:fs";
+import path10 from "node:path";
+function treesDir(p, main2) {
+  return resolvePath(path10.resolve(main2, String(get(p.cfg, "loop.worktrees")).replaceAll("{repo}", path10.basename(main2))));
+}
+function runsDir(p, main2) {
+  return p.kind === "private" ? path10.join(p.dataRoot, "runs") : path10.join(treesDir(p, main2), ".status");
+}
+function logsDir(p, main2) {
+  return p.kind === "private" ? path10.join(p.dataRoot, "runs", "logs") : path10.join(treesDir(p, main2), ".logs");
+}
+function prepareRuns(p, main2) {
+  if (p.kind !== "private") return;
+  const dir = runsDir(p, main2);
+  fs8.mkdirSync(dir, { recursive: true });
+  const ignore = path10.join(dir, ".gitignore");
+  if (!fs8.existsSync(ignore)) fs8.writeFileSync(ignore, "*\n", "utf8");
+}
+function appendEvent(dir, key, event) {
+  fs8.mkdirSync(dir, { recursive: true });
+  fs8.appendFileSync(path10.join(dir, `${key}.jsonl`), JSON.stringify(event) + "\n", "utf8");
+}
+function activityFile(dir, key) {
+  return path10.join(dir, `${key}.activity`);
+}
+function startActivity(dir, key) {
+  fs8.mkdirSync(dir, { recursive: true });
+  fs8.writeFileSync(activityFile(dir, key), "", "utf8");
+}
+function appendActivity(dir, key, at, line) {
+  fs8.mkdirSync(dir, { recursive: true });
+  fs8.appendFileSync(activityFile(dir, key), `${pad(at.getHours())}:${pad(at.getMinutes())} ${line}
+`, "utf8");
+}
+function readActivity(dir, key, n = 30) {
+  try {
+    return fs8.readFileSync(activityFile(dir, key), "utf8").split("\n").filter((l) => l !== "").slice(-n);
+  } catch {
+    return [];
+  }
+}
+function writeAtomic(file, data) {
+  const temp = path10.join(path10.dirname(file), `.${path10.basename(file)}.tmp`);
+  fs8.writeFileSync(temp, JSON.stringify(data), "utf8");
+  fs8.renameSync(temp, file);
+}
+function startRun(dir, keys, maxUsd, stopAt, pid, at) {
+  fs8.mkdirSync(dir, { recursive: true });
+  const file = path10.join(dir, `run-${pid}.json`);
+  writeAtomic(file, {
+    started: isoLocal(at),
+    keys,
+    max_usd_per_run: maxUsd,
+    stop_at: stopAt,
+    pid,
+    spent: 0,
+    ended: null
+  });
+  return file;
+}
+function updateRun(file, fields) {
+  writeAtomic(file, { ...JSON.parse(fs8.readFileSync(file, "utf8")), ...fields });
+}
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function readKey(dir, key) {
+  let text;
+  try {
+    text = fs8.readFileSync(path10.join(dir, `${key}.jsonl`), "utf8");
+  } catch {
+    return [];
+  }
+  const events = [];
+  for (const line of text.split(/\r\n|\n|\r/)) {
+    try {
+      const event = JSON.parse(line);
+      if (event !== null && typeof event === "object" && !Array.isArray(event)) events.push(event);
+    } catch {
+      continue;
+    }
+  }
+  return events;
+}
+function liveRuns(dir, memo) {
+  const runs = [];
+  const seen = /* @__PURE__ */ new Set();
+  let names2;
+  try {
+    names2 = fs8.readdirSync(dir).filter((n) => /^run-.*\.json$/.test(n)).sort();
+  } catch {
+    names2 = [];
+  }
+  for (const name of names2) {
+    const file = path10.join(dir, name);
+    seen.add(file);
+    let stamp2;
+    try {
+      const st = fs8.statSync(file);
+      stamp2 = `${st.mtimeMs}:${st.size}`;
+    } catch {
+      continue;
+    }
+    const hit = memo?.get(file);
+    let data;
+    if (hit && hit[0] === stamp2) {
+      data = hit[1];
+    } else {
+      try {
+        const parsed = JSON.parse(fs8.readFileSync(file, "utf8"));
+        data = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+      } catch {
+        data = null;
+      }
+      if (data?.ended) data = null;
+      memo?.set(file, [stamp2, data]);
+    }
+    if (data === null) continue;
+    const pid = typeof data.pid === "number" || typeof data.pid === "string" ? Number(data.pid) : NaN;
+    runs.push({ file, alive: processAlive(pid), data });
+  }
+  if (memo) {
+    for (const file of [...memo.keys()]) if (!seen.has(file)) memo.delete(file);
+  }
+  return runs;
+}
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+function isoLocal(d) {
+  const off = -d.getTimezoneOffset();
+  const zone = `${off < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${zone}`;
+}
+
+// src/runner/locks.ts
+function pidFile(main2, key) {
+  return path11.join(path11.resolve(main2, git(["rev-parse", "--git-common-dir"], main2)), `asf-run-${key}.pid`);
+}
+function leftByRunner(wt) {
+  return path11.join(git(["rev-parse", "--absolute-git-dir"], wt), "asf-cut");
+}
+var WRITING_MS = 5e3;
+function pidText(file) {
+  try {
+    return fs9.readFileSync(file, "utf8").trim();
+  } catch {
+    return null;
+  }
+}
+function alive(file, text) {
+  if (text === "") return Date.now() - (fs9.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) < WRITING_MS;
+  return text !== null && /^\d+$/.test(text) && processAlive(parseInt(text, 10));
+}
+function pidAlive(file) {
+  return alive(file, pidText(file));
+}
+function create(file) {
+  try {
+    fs9.writeFileSync(file, String(process.pid), { flag: "wx" });
+    return true;
+  } catch (e) {
+    if (e.code !== "EEXIST") throw e;
+    return false;
+  }
+}
+function lockPid(file) {
+  if (create(file)) return true;
+  if (pidAlive(file)) return false;
+  const takeover = `${file}.takeover`;
+  if (!create(takeover)) {
+    if (pidAlive(takeover)) return false;
+    fs9.rmSync(takeover, { force: true });
+    if (!create(takeover)) return false;
+  }
+  try {
+    const text = pidText(file);
+    if (text === null) return create(file);
+    if (alive(file, text)) return false;
+    const mine = `${file}.${process.pid}`;
+    fs9.writeFileSync(mine, String(process.pid));
+    fs9.renameSync(mine, file);
+    return true;
+  } finally {
+    fs9.rmSync(takeover, { force: true });
+  }
+}
+
+// src/answer.ts
+function answerProblem(item, a, plan, others) {
+  if (!Object.hasOwn(VERDICTS, item.kind) || !VERDICTS[item.kind].includes(a.verdict)) {
+    return `${a.id} is a ${item.kind}; it cannot be ${a.verdict}`;
+  }
+  if (!a.text.trim() && a.verdict !== "confirmed") return `${a.verdict} needs the answer in words`;
+  if (a.verdict === "overturned" && plan.size === "small" && plan.total + others >= 3) {
+    return "changing it grows a small plan past 3 tasks, which needs your approval: answer it in Claude Code with asf:answer";
+  }
+  return "";
+}
+function sendAnswer(repo, runs, key, item, a, way, now, source2) {
+  const name = git(["config", "user.name"], repo, false).replace(/\s+/g, " ").trim() || "owner";
+  writeInbox(runs, key, {
+    id: a.id,
+    verdict: a.verdict,
+    text: a.text.trim(),
+    name,
+    date: isoLocal(now).slice(0, 10),
+    kind: item.kind,
+    way,
+    sent: isoLocal(now),
+    ...source2 ? { source: source2 } : {}
+  });
+}
+function isRunning(p, key) {
+  try {
+    return pidAlive(pidFile(worktrees(projectForKey(p, key).repo)[0].path, key));
+  } catch (e) {
+    if (e instanceof NotSetUp) return false;
+    throw e;
+  }
+}
+function answerRun(p, key, id, text, now) {
+  const item = gather(p).find((i) => i.key === key && i.question.id === id)?.question;
+  if (item === void 0) return { why: `${id} is not open in ${key}` };
+  const row = workList(p).find((w) => w.key === key);
+  if (row === void 0) return { why: `${key} has no plan` };
+  if (!isRunning(p, key)) return "no-run";
+  const kp = projectForKey(p, key);
+  const main2 = worktrees(kp.repo)[0].path;
+  const runs = runsDir(kp, main2);
+  const a = { id, text, verdict: item.kind === "question" ? "answered" : text.trim() ? "overturned" : "confirmed" };
+  const others = readInbox(runs, key).filter((e) => e.verdict === "overturned" && e.id !== id).length;
+  const why2 = answerProblem(item, a, { size: row.size, total: row.done + row.open + row.blocked }, others);
+  if (why2) return { why: why2 };
+  prepareRuns(kp, main2);
+  sendAnswer(kp.repo, runs, key, item, a, "record", now, "cli");
+  if (isRunning(p, key) || !readInbox(runs, key).some((e) => e.id === id)) return "sent";
+  removeInbox(runs, key, id);
+  return "no-run";
+}
+
 // src/budget.ts
+import fs10 from "node:fs";
+import path12 from "node:path";
 var FIRST = (pct, budget) => `Context budget reached: ${pct}% used, budget ${budget}%.`;
 var UNATTENDED = " A fresh session will continue. Finish only the task or review round in progress, or leave a task cleanly unstarted, tick finished tasks in plan.md, overwrite handoff.md (Done, Next, Must know), commit, then end your turn. Do not start another task.";
 var INTERACTIVE = " If you are building tasks of asf work: finish the task in progress, tick it, overwrite handoff.md, commit, and tell the owner to continue with asf:pickup <key> in a fresh session. If you are in a step nothing can continue (drafting, a review pass), finish that step first.";
@@ -8894,7 +9264,7 @@ function usageTokens(usage) {
 function usedTokens(transcript) {
   let lines;
   try {
-    lines = fs7.readFileSync(transcript, "utf8").split(/\r\n|\r|\n/).slice(-400);
+    lines = fs10.readFileSync(transcript, "utf8").split(/\r\n|\r|\n/).slice(-400);
   } catch {
     return 0;
   }
@@ -8926,9 +9296,9 @@ function hook(payload, env, markerDir) {
   const window = handed("ASF_WINDOW_TOKENS", "context.window_tokens");
   if (!payload.session_id) return null;
   const used = payload.transcript_path ? usedTokens(payload.transcript_path) : 0;
-  const marker = path8.join(markerDir, `asf-budget-${payload.session_id}`);
-  if (used * 100 < budget * window || fs7.existsSync(marker)) return null;
-  fs7.writeFileSync(marker, "");
+  const marker = path12.join(markerDir, `asf-budget-${payload.session_id}`);
+  if (used * 100 < budget * window || fs10.existsSync(marker)) return null;
+  fs10.writeFileSync(marker, "");
   return {
     decision: "block",
     reason: FIRST(Math.floor(used * 100 / window), budget) + (env.ASF_UNATTENDED === "1" ? UNATTENDED : INTERACTIVE)
@@ -8936,13 +9306,13 @@ function hook(payload, env, markerDir) {
 }
 
 // src/check.ts
-import fs9 from "node:fs";
-import path10 from "node:path";
+import fs12 from "node:fs";
+import path14 from "node:path";
 
 // src/gates.ts
 import { spawnSync as spawnSync3 } from "node:child_process";
-import fs8 from "node:fs";
-import path9 from "node:path";
+import fs11 from "node:fs";
+import path13 from "node:path";
 
 // src/command.ts
 import { spawn as spawn2 } from "node:child_process";
@@ -9024,7 +9394,7 @@ function staleReason(repo, exclude2, commit) {
   return changed.length ? `stale: ${changed.slice(0, 5).join(", ")} changed since ${short}` : "";
 }
 function record(p, key) {
-  const lines = readLines(path9.join(workFolder(p, key), "gates.md"));
+  const lines = readLines(path13.join(workFolder(p, key), "gates.md"));
   return lines && lines.length ? readHeader(lines)[0] : {};
 }
 function unfetched(repo, commit) {
@@ -9038,11 +9408,11 @@ function status(p, key) {
   if (unfetched(p.repo, header.commit)) return SHALLOW;
   return staleReason(p.repo, gateExclude(p, key), header.commit);
 }
-function pad(n) {
+function pad2(n) {
   return String(n).padStart(2, "0");
 }
 function stamp(d) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 function splitOutput(text) {
   const lines = text.split(/\r\n|\r|\n/);
@@ -9059,8 +9429,8 @@ async function runGate(p, cfg, key, now, base2, stop) {
 }
 async function run(p, cfg, key, now, base2, stop) {
   const folder = workFolder(p, key);
-  const shown3 = path9.relative(p.repo, folder).startsWith("..") ? folder : path9.relative(p.repo, folder);
-  const plan = path9.join(folder, "plan.md");
+  const shown3 = path13.relative(p.repo, folder).startsWith("..") ? folder : path13.relative(p.repo, folder);
+  const plan = path13.join(folder, "plan.md");
   if (!readLines(plan)) throw new GateRefused(`work folder ${shown3} is not in this checkout`);
   const current = git(["branch", "--show-current"], p.repo);
   const branch = parsePlan(plan).header.branch ?? "";
@@ -9113,22 +9483,22 @@ async function run(p, cfg, key, now, base2, stop) {
     ...lines
   ];
   writeRecord(p, cfg, key, empty ? "no final gates" : ok ? "gate pass" : "gate fail", "the gate record", {
-    [path9.join(folder, "gates.md")]: md.join("\n") + "\n",
-    [path9.join(folder, "gates.log")]: log.length ? log.join("\n").replace(/\n+$/, "") + "\n" : ""
+    [path13.join(folder, "gates.md")]: md.join("\n") + "\n",
+    [path13.join(folder, "gates.log")]: log.length ? log.join("\n").replace(/\n+$/, "") + "\n" : ""
   });
   return { passed: empty || ok, empty, commit, failures, lines };
 }
 function shownFolder(p, key) {
-  const rel2 = path9.relative(p.repo, workFolder(p, key));
-  return rel2.startsWith("..") || path9.isAbsolute(rel2) ? workFolder(p, key) : rel2.split(path9.sep).join("/");
+  const rel2 = path13.relative(p.repo, workFolder(p, key));
+  return rel2.startsWith("..") || path13.isAbsolute(rel2) ? workFolder(p, key) : rel2.split(path13.sep).join("/");
 }
 function parkOn(p, cfg, key, task, question, summary) {
   const folder = workFolder(p, key);
-  const planPath = path9.join(folder, "plan.md");
-  const questionsPath = path9.join(folder, "questions.md");
+  const planPath = path13.join(folder, "plan.md");
+  const questionsPath = path13.join(folder, "questions.md");
   const plan = parsePlan(planPath);
   const lines = readLines(planPath) ?? [];
-  let old = fs8.statSync(questionsPath, { throwIfNoEntry: false })?.isFile() ? fs8.readFileSync(questionsPath, "utf8") : "";
+  let old = fs11.statSync(questionsPath, { throwIfNoEntry: false })?.isFile() ? fs11.readFileSync(questionsPath, "utf8") : "";
   const q = 1 + Math.max(0, ...[...old.matchAll(/^##\s+Q(\d+)\b/gm)].map((m) => parseInt(m[1], 10)));
   const n = 1 + Math.max(0, ...plan.tasks.map((t) => t.number));
   const tasks = lines.findIndex((x) => x.trim() === "## Tasks");
@@ -9162,20 +9532,20 @@ var STRERROR = {
   ENOTDIR: "Not a directory"
 };
 function rel(root, file) {
-  const r = path10.relative(root, file);
-  return r.startsWith("..") || path10.isAbsolute(r) ? file : r.split(path10.sep).join("/");
+  const r = path14.relative(root, file);
+  return r.startsWith("..") || path14.isAbsolute(r) ? file : r.split(path14.sep).join("/");
 }
 function list2(dir, pattern) {
   let names2;
   try {
-    names2 = fs9.readdirSync(dir);
+    names2 = fs12.readdirSync(dir);
   } catch {
     return [];
   }
-  return names2.filter((n) => pattern.test(n)).sort().map((n) => path10.join(dir, n));
+  return names2.filter((n) => pattern.test(n)).sort().map((n) => path14.join(dir, n));
 }
 function inFolders(dir, name) {
-  return list2(dir, /^/).flatMap((d) => list2(d, name)).filter((f) => fs9.statSync(f, { throwIfNoEntry: false })?.isFile()).sort();
+  return list2(dir, /^/).flatMap((d) => list2(d, name)).filter((f) => fs12.statSync(f, { throwIfNoEntry: false })?.isFile()).sort();
 }
 function walkMd(dir) {
   return walkFiles(dir).filter((f) => f.endsWith(".md"));
@@ -9185,12 +9555,12 @@ function walkFiles(dir) {
   const visit = (d) => {
     let entries;
     try {
-      entries = fs9.readdirSync(d, { withFileTypes: true });
+      entries = fs12.readdirSync(d, { withFileTypes: true });
     } catch {
       return;
     }
     for (const e of entries) {
-      const full = path10.join(d, e.name);
+      const full = path14.join(d, e.name);
       if (e.isDirectory()) visit(full);
       else out2.push(full);
     }
@@ -9229,15 +9599,15 @@ function checkPlan(p, file, current, add) {
     add(file, 2, `status is ${plan.status} but the plan has no approved line`);
   }
   const done = plan.status === "done" || plan.status === "partial";
-  if (done && !fs9.existsSync(path10.join(path10.dirname(file), "report.md"))) {
+  if (done && !fs12.existsSync(path14.join(path14.dirname(file), "report.md"))) {
     add(file, 2, `status is ${plan.status} but there is no report.md`);
   }
   if (done && current && plan.branch === current && (!names2.length || repo === p.repoName)) {
-    const key = path10.basename(path10.dirname(file));
+    const key = path14.basename(path14.dirname(file));
     const why2 = status(p, key);
     if (why2 && why2 !== SHALLOW) add(file, 2, `status is ${plan.status} but ${why2}; run asf gate ${key}`);
   }
-  const questions = new Map(parseQuestions(path10.join(path10.dirname(file), "questions.md")).map((q) => [q.id, q]));
+  const questions = new Map(parseQuestions(path14.join(path14.dirname(file), "questions.md")).map((q) => [q.id, q]));
   for (const q of questions.values()) {
     const home = MOVED_ALL.exec(q.answer)?.[1];
     if (home && plan.status !== "draft" && plan.status !== "parked") {
@@ -9310,10 +9680,10 @@ function runCheck(p) {
         base2 = forRepo(p, m[1]).repo;
         codePath = m[2];
       }
-      const target = resolvePath(path10.join(base2, codePath));
-      const inside2 = target === base2 || target.startsWith(base2 + path10.sep);
-      if (path10.isAbsolute(codePath) || !inside2) add(file, line, `code path ${codePath} is outside the project`);
-      else if (!fs9.statSync(target, { throwIfNoEntry: false })) add(file, line, `code path ${codePath} does not exist`);
+      const target = resolvePath(path14.join(base2, codePath));
+      const inside2 = target === base2 || target.startsWith(base2 + path14.sep);
+      if (path14.isAbsolute(codePath) || !inside2) add(file, line, `code path ${codePath} is outside the project`);
+      else if (!fs12.statSync(target, { throwIfNoEntry: false })) add(file, line, `code path ${codePath} does not exist`);
     } catch (e) {
       const code = e.code ?? "";
       add(file, line, `code path ${codePath} could not be checked: ${STRERROR[code] ?? e.message}`);
@@ -9324,7 +9694,7 @@ function runCheck(p) {
   for (const c of p.conflicts) add(c.file, 0, c.message);
   const local = p.kind === "committed" ? localFile(p.repo) : null;
   if (local !== null) {
-    for (const key of dropTeamOnly(parseConfigText(LOCAL_FILE, fs9.readFileSync(local, "utf8")))) {
+    for (const key of dropTeamOnly(parseConfigText(LOCAL_FILE, fs12.readFileSync(local, "utf8")))) {
       out2.push({ path: LOCAL_FILE, line: 0, message: `${key} is ignored here; only ${TEAM_FILE} sets it`, warning: true });
     }
   }
@@ -9375,10 +9745,10 @@ function runCheck(p) {
     }
   });
   if (p.workspace !== null && p.kind === "private") {
-    for (const other of workspaceClaims(path10.dirname(path10.dirname(p.dataRoot)))) {
-      const inner = path10.relative(p.workspace, other.workspace);
-      const outer = path10.relative(other.workspace, p.workspace);
-      const within = (r) => r !== ".." && !r.startsWith(".." + path10.sep) && !path10.isAbsolute(r);
+    for (const other of workspaceClaims(path14.dirname(path14.dirname(p.dataRoot)))) {
+      const inner = path14.relative(p.workspace, other.workspace);
+      const outer = path14.relative(other.workspace, p.workspace);
+      const within = (r) => r !== ".." && !r.startsWith(".." + path14.sep) && !path14.isAbsolute(r);
       if (other.id !== p.id && (within(inner) || within(outer))) {
         out2.push({ path: configName, line: 0, message: `workspace ${p.workspace} overlaps the workspace of project ${other.id} (${other.workspace}); a folder belongs to one project` });
       }
@@ -9403,7 +9773,7 @@ function runCheck(p) {
   }
   const current = git(["branch", "--show-current"], root, false);
   for (const f of inFolders(p.workDir, /^plan\.md$/)) guard(f, () => checkPlan(p, f, current, add));
-  const reports = [...inFolders(p.workDir, /^report\.md$/), ...list2(path10.join(p.workDir, "done"), /\.md$/)];
+  const reports = [...inFolders(p.workDir, /^report\.md$/), ...list2(path14.join(p.workDir, "done"), /\.md$/)];
   for (const f of reports) guard(f, () => checkReport(f, add));
   for (const f of inFolders(p.workDir, /^review-.*\.md$/)) {
     guard(f, () => {
@@ -9411,7 +9781,7 @@ function runCheck(p) {
     });
   }
   const questionFiles = [...inFolders(p.workDir, /^questions\.md$/)];
-  if (p.specsDir !== null) questionFiles.push(path10.join(p.specsDir, "_questions.md"));
+  if (p.specsDir !== null) questionFiles.push(path14.join(p.specsDir, "_questions.md"));
   for (const f of questionFiles) guard(f, () => checkQuestions(f, add));
   return out2;
 }
@@ -9454,18 +9824,18 @@ function findRefs(p, id) {
 
 // src/board/projects.ts
 var import_yaml3 = __toESM(require_dist(), 1);
-import fs10 from "node:fs";
-import path11 from "node:path";
+import fs13 from "node:fs";
+import path15 from "node:path";
 var BoardFileError = class extends Error {
 };
 function boardFile(home) {
-  return path11.join(home, "board.yaml");
+  return path15.join(home, "board.yaml");
 }
 function readPaths(home) {
   const file = boardFile(home);
   let text;
   try {
-    text = fs10.readFileSync(file, "utf8");
+    text = fs13.readFileSync(file, "utf8");
   } catch (e) {
     if (e.code === "ENOENT") return [];
     throw new BoardFileError(`${file}: ${e.message}`);
@@ -9480,7 +9850,7 @@ function readPaths(home) {
   if (typeof data !== "object" || Array.isArray(data)) throw new BoardFileError(`${file}: expected a mapping with projects:`);
   const list3 = data.projects;
   if (list3 === null || list3 === void 0) return [];
-  if (!Array.isArray(list3) || !list3.every((x) => typeof x?.path === "string" && path11.isAbsolute(x.path))) {
+  if (!Array.isArray(list3) || !list3.every((x) => typeof x?.path === "string" && path15.isAbsolute(x.path))) {
     throw new BoardFileError(`${file}: projects must be a list of entries with an absolute path`);
   }
   return list3.map((x) => x.path);
@@ -9495,7 +9865,7 @@ function identify(dir, env) {
   }
   if (p.workspace !== null) return { path: p.workspace, key: `id:${p.id}`, base: p.id, project: p };
   if (p.id !== null) return { path: main2, key: `id:${p.id}`, base: p.id, project: p };
-  return { path: main2, key: `path:${main2}`, base: path11.basename(main2), project: p };
+  return { path: main2, key: `path:${main2}`, base: path15.basename(main2), project: p };
 }
 function identifyEntry(file, env) {
   try {
@@ -9510,7 +9880,7 @@ function homeEnv(home, env) {
 function readProjects(home, env = process.env) {
   const taken = /* @__PURE__ */ new Set();
   return readPaths(home).map((file) => {
-    const base2 = identifyEntry(file, homeEnv(home, env))?.base ?? path11.basename(file);
+    const base2 = identifyEntry(file, homeEnv(home, env))?.base ?? path15.basename(file);
     let name = base2;
     for (let n = 2; taken.has(name); n++) name = `${base2}-${n}`;
     taken.add(name);
@@ -9519,13 +9889,13 @@ function readProjects(home, env = process.env) {
 }
 function writePaths(home, paths) {
   const file = boardFile(home);
-  fs10.mkdirSync(home, { recursive: true });
+  fs13.mkdirSync(home, { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   const body = paths.length ? paths.map((p) => `  - path: ${JSON.stringify(p)}
 `).join("") : "";
-  fs10.writeFileSync(tmp, paths.length ? `projects:
+  fs13.writeFileSync(tmp, paths.length ? `projects:
 ${body}` : "projects: []\n", "utf8");
-  fs10.renameSync(tmp, file);
+  fs13.renameSync(tmp, file);
 }
 function same(paths, id, env) {
   return paths.filter((file) => file === id.path || identifyEntry(file, env)?.key === id.key);
@@ -9555,122 +9925,6 @@ import crypto from "node:crypto";
 import fs25 from "node:fs";
 import http from "node:http";
 import path28 from "node:path";
-
-// src/inbox.ts
-import fs11 from "node:fs";
-import path12 from "node:path";
-var NAME = /^(Q(\d+))\.json$/;
-function inboxDir(runs, key) {
-  return path12.join(runs, `${key}.inbox`);
-}
-function writeInbox(runs, key, e) {
-  const dir = inboxDir(runs, key);
-  fs11.mkdirSync(dir, { recursive: true });
-  const tmp = path12.join(dir, `.${e.id}.json.${process.pid}.tmp`);
-  fs11.writeFileSync(tmp, JSON.stringify(e, null, 2) + "\n", "utf8");
-  fs11.renameSync(tmp, path12.join(dir, `${e.id}.json`));
-}
-var VERDICTS = { question: ["answered"], assumption: ["confirmed", "overturned"] };
-function usable(e, id) {
-  if (e === null || typeof e !== "object") return false;
-  const { id: given, kind, verdict, way, text } = e;
-  return given === id && typeof kind === "string" && Object.hasOwn(VERDICTS, kind) && typeof verdict === "string" && VERDICTS[kind].includes(verdict) && (way === "record" || way === "apply") && typeof text === "string";
-}
-function readInbox(runs, key) {
-  let names2;
-  try {
-    names2 = fs11.readdirSync(inboxDir(runs, key));
-  } catch {
-    return [];
-  }
-  const found = [];
-  for (const name of names2) {
-    const m = NAME.exec(name);
-    if (!m) continue;
-    try {
-      const e = JSON.parse(fs11.readFileSync(path12.join(inboxDir(runs, key), name), "utf8"));
-      if (usable(e, m[1])) found.push([parseInt(m[2], 10), e]);
-    } catch {
-    }
-  }
-  return found.sort((a, b) => a[0] - b[0]).map(([, e]) => e);
-}
-function removeInbox(runs, key, id) {
-  fs11.rmSync(path12.join(inboxDir(runs, key), `${id}.json`), { force: true });
-}
-function refuseInbox(runs, key, why2) {
-  for (const e of readInbox(runs, key)) writeInbox(runs, key, { ...e, refused: why2 });
-}
-
-// src/questions.ts
-import path13 from "node:path";
-function compare(a, b) {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    const x = typeof a[i] === "boolean" ? Number(a[i]) : a[i];
-    const y = typeof b[i] === "boolean" ? Number(b[i]) : b[i];
-    if (x < y) return -1;
-    if (x > y) return 1;
-  }
-  return a.length - b.length;
-}
-function best(copies) {
-  const out2 = /* @__PURE__ */ new Map();
-  for (const c of copies) {
-    const old = out2.get(c.key);
-    if (!old || compare(rank(c), rank(old)) < 0) out2.set(c.key, c);
-  }
-  return [...out2.values()];
-}
-function source(p, c, name) {
-  const file = c.key === "specs" && p.specsDir !== null ? path13.join(p.specsDir, "_questions.md") : path13.join(p.workDir, c.key, name);
-  const rel2 = path13.relative(p.dataRoot, file);
-  return c.checkedOut ? path13.join(c.location, rel2) : `${c.location}:${rel2.split(path13.sep).join("/")}`;
-}
-function repoOf(c) {
-  return c.plan === null ? null : parsePlan("plan.md", c.plan).header.repo?.trim() || null;
-}
-function gather(p, copies) {
-  const found = /* @__PURE__ */ new Map();
-  for (const c of copies ?? readCopies(p)) {
-    for (const q of parseQuestions(source(p, c, "questions.md"), c.questions ?? "")) {
-      const r = [isUnsettled(q), ...rank(c)];
-      const k = JSON.stringify([c.key, q.id, c.key === "specs" ? q.title : ""]);
-      const old = found.get(k);
-      if (!old || compare(r, old[0]) < 0) {
-        found.set(k, [r, { key: c.key, question: q, location: c.location, checkedOut: c.checkedOut, repo: repoOf(c) }]);
-      }
-    }
-  }
-  const items = [...found.values()].map(([, i]) => i).filter((i) => isUnsettled(i.question));
-  const qnum = (q) => parseInt(q.id.slice(1), 10);
-  items.sort((a, b) => compare(
-    [a.question.kind !== "question", -a.question.blocks.length, a.key, qnum(a.question)],
-    [b.question.kind !== "question", -b.question.blocks.length, b.key, qnum(b.question)]
-  ));
-  return items;
-}
-function workList(p, copies) {
-  const all = copies ?? readCopies(p);
-  const items = gather(p, all);
-  return best(all.filter((c) => c.plan !== null)).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0).map((c) => {
-    const plan = parsePlan(source(p, c, "plan.md"), c.plan);
-    const [done, open2, blocked2] = progress(plan);
-    const mine = items.filter((i) => i.key === c.key).map((i) => i.question.kind);
-    return {
-      key: c.key,
-      status: plan.status,
-      size: plan.size,
-      branch: plan.branch,
-      repo: repoOf(c),
-      location: c.location,
-      done,
-      open: open2,
-      blocked: blocked2,
-      questions: mine.filter((k) => k === "question").length,
-      assumptions: mine.filter((k) => k === "assumption").length
-    };
-  });
-}
 
 // src/runner/limits.ts
 function replaySeconds(env, name) {
@@ -9725,14 +9979,14 @@ function sessionSettings(cfg) {
 }
 
 // src/runner/outcome.ts
-import path14 from "node:path";
+import path16 from "node:path";
 function outcome(key, result, detail, sessions = 0, costUsd = 0, pr = null) {
   return { key, result, detail, pr, questions: 0, assumptions: 0, sessions, costUsd };
 }
 function finish(key, folder, result, why2, sessions, cost, unknown) {
-  const plan = parsePlan(path14.join(folder, "plan.md"));
+  const plan = parsePlan(path16.join(folder, "plan.md"));
   const [done, , blocked2] = progress(plan);
-  const pr = readHeader(readLines(path14.join(folder, "report.md")) ?? [])[0].pr ?? "none";
+  const pr = readHeader(readLines(path16.join(folder, "report.md")) ?? [])[0].pr ?? "none";
   const detail = `${why2 ? why2 + "; " : ""}${done} of ${plan.tasks.length} tasks ticked, ${blocked2} blocked; sessions ${sessions}, $${cost.toFixed(2)}${unknown ? ` (${unknown} of unknown cost)` : ""}`;
   return outcome(key, result, detail, sessions, cost, pr === "" || pr === "none" ? null : pr);
 }
@@ -9749,9 +10003,9 @@ import fs20 from "node:fs";
 import path22 from "node:path";
 
 // src/servers.ts
-import fs12 from "node:fs";
+import fs14 from "node:fs";
 import os3 from "node:os";
-import path15 from "node:path";
+import path17 from "node:path";
 var CONNECTOR = "claude.ai ";
 var ATLASSIAN = /atlassian|jira/i;
 function isMap2(v) {
@@ -9759,170 +10013,28 @@ function isMap2(v) {
 }
 function readJson(file) {
   try {
-    const v = JSON.parse(fs12.readFileSync(file, "utf8"));
+    const v = JSON.parse(fs14.readFileSync(file, "utf8"));
     return isMap2(v) ? v : {};
   } catch {
     return {};
   }
 }
 function projectServers(main2, env) {
-  const claude = readJson(path15.join(env.CLAUDE_CONFIG_DIR || os3.homedir(), ".claude.json"));
+  const claude = readJson(path17.join(env.CLAUDE_CONFIG_DIR || os3.homedir(), ".claude.json"));
   const projects = isMap2(claude.projects) ? claude.projects : {};
   const entry = isMap2(projects[main2]) ? projects[main2] : {};
   const disabled = new Set((Array.isArray(entry.disabledMcpServers) ? entry.disabledMcpServers : []).filter((n) => typeof n === "string"));
   const enabled = (v) => Object.fromEntries(Object.entries(isMap2(v) ? v : {}).filter(([name]) => !disabled.has(name)));
   const servers = enabled(entry.mcpServers);
-  const local = readJson(path15.join(main2, ".claude", "settings.local.json"));
+  const local = readJson(path17.join(main2, ".claude", "settings.local.json"));
   const connectorsOff = [...disabled].some((n) => n.startsWith(CONNECTOR)) || local.disableClaudeAiConnectors === true;
   const atlassian = Object.entries({ ...enabled(claude.mcpServers), ...servers }).some(([name, config]) => ATLASSIAN.test(name) || ATLASSIAN.test(JSON.stringify(config)));
   return { servers, connectorsOff, atlassian };
 }
 
-// src/status.ts
-import fs13 from "node:fs";
-import path16 from "node:path";
-function treesDir(p, main2) {
-  return resolvePath(path16.resolve(main2, String(get(p.cfg, "loop.worktrees")).replaceAll("{repo}", path16.basename(main2))));
-}
-function runsDir(p, main2) {
-  return p.kind === "private" ? path16.join(p.dataRoot, "runs") : path16.join(treesDir(p, main2), ".status");
-}
-function logsDir(p, main2) {
-  return p.kind === "private" ? path16.join(p.dataRoot, "runs", "logs") : path16.join(treesDir(p, main2), ".logs");
-}
-function prepareRuns(p, main2) {
-  if (p.kind !== "private") return;
-  const dir = runsDir(p, main2);
-  fs13.mkdirSync(dir, { recursive: true });
-  const ignore = path16.join(dir, ".gitignore");
-  if (!fs13.existsSync(ignore)) fs13.writeFileSync(ignore, "*\n", "utf8");
-}
-function appendEvent(dir, key, event) {
-  fs13.mkdirSync(dir, { recursive: true });
-  fs13.appendFileSync(path16.join(dir, `${key}.jsonl`), JSON.stringify(event) + "\n", "utf8");
-}
-function activityFile(dir, key) {
-  return path16.join(dir, `${key}.activity`);
-}
-function startActivity(dir, key) {
-  fs13.mkdirSync(dir, { recursive: true });
-  fs13.writeFileSync(activityFile(dir, key), "", "utf8");
-}
-function appendActivity(dir, key, at, line) {
-  fs13.mkdirSync(dir, { recursive: true });
-  fs13.appendFileSync(activityFile(dir, key), `${pad2(at.getHours())}:${pad2(at.getMinutes())} ${line}
-`, "utf8");
-}
-function readActivity(dir, key, n = 30) {
-  try {
-    return fs13.readFileSync(activityFile(dir, key), "utf8").split("\n").filter((l) => l !== "").slice(-n);
-  } catch {
-    return [];
-  }
-}
-function writeAtomic(file, data) {
-  const temp = path16.join(path16.dirname(file), `.${path16.basename(file)}.tmp`);
-  fs13.writeFileSync(temp, JSON.stringify(data), "utf8");
-  fs13.renameSync(temp, file);
-}
-function startRun(dir, keys, maxUsd, stopAt, pid, at) {
-  fs13.mkdirSync(dir, { recursive: true });
-  const file = path16.join(dir, `run-${pid}.json`);
-  writeAtomic(file, {
-    started: isoLocal(at),
-    keys,
-    max_usd_per_run: maxUsd,
-    stop_at: stopAt,
-    pid,
-    spent: 0,
-    ended: null
-  });
-  return file;
-}
-function updateRun(file, fields) {
-  writeAtomic(file, { ...JSON.parse(fs13.readFileSync(file, "utf8")), ...fields });
-}
-function processAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function readKey(dir, key) {
-  let text;
-  try {
-    text = fs13.readFileSync(path16.join(dir, `${key}.jsonl`), "utf8");
-  } catch {
-    return [];
-  }
-  const events = [];
-  for (const line of text.split(/\r\n|\n|\r/)) {
-    try {
-      const event = JSON.parse(line);
-      if (event !== null && typeof event === "object" && !Array.isArray(event)) events.push(event);
-    } catch {
-      continue;
-    }
-  }
-  return events;
-}
-function liveRuns(dir, memo) {
-  const runs = [];
-  const seen = /* @__PURE__ */ new Set();
-  let names2;
-  try {
-    names2 = fs13.readdirSync(dir).filter((n) => /^run-.*\.json$/.test(n)).sort();
-  } catch {
-    names2 = [];
-  }
-  for (const name of names2) {
-    const file = path16.join(dir, name);
-    seen.add(file);
-    let stamp2;
-    try {
-      const st = fs13.statSync(file);
-      stamp2 = `${st.mtimeMs}:${st.size}`;
-    } catch {
-      continue;
-    }
-    const hit = memo?.get(file);
-    let data;
-    if (hit && hit[0] === stamp2) {
-      data = hit[1];
-    } else {
-      try {
-        const parsed = JSON.parse(fs13.readFileSync(file, "utf8"));
-        data = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-      } catch {
-        data = null;
-      }
-      if (data?.ended) data = null;
-      memo?.set(file, [stamp2, data]);
-    }
-    if (data === null) continue;
-    const pid = typeof data.pid === "number" || typeof data.pid === "string" ? Number(data.pid) : NaN;
-    runs.push({ file, alive: processAlive(pid), data });
-  }
-  if (memo) {
-    for (const file of [...memo.keys()]) if (!seen.has(file)) memo.delete(file);
-  }
-  return runs;
-}
-function pad2(n) {
-  return String(n).padStart(2, "0");
-}
-function isoLocal(d) {
-  const off = -d.getTimezoneOffset();
-  const zone = `${off < 0 ? "-" : "+"}${pad2(Math.floor(Math.abs(off) / 60))}:${pad2(Math.abs(off) % 60)}`;
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}${zone}`;
-}
-
 // src/runner/answers.ts
-import fs14 from "node:fs";
-import path17 from "node:path";
+import fs15 from "node:fs";
+import path18 from "node:path";
 
 // src/record.ts
 var REOPENED = ["review", "ready", "done", "partial"];
@@ -10057,10 +10169,10 @@ var Answers = class {
   record(wp, key, wt) {
     const r = { ids: [], freed: false, apply: false, waited: false };
     const folder = workFolder(wp, key);
-    const qFile = path17.join(folder, "questions.md");
-    const pFile = path17.join(folder, "plan.md");
-    const rFile = path17.join(folder, "report.md");
-    const read = (f) => fs14.existsSync(f) ? fs14.readFileSync(f, "utf8") : null;
+    const qFile = path18.join(folder, "questions.md");
+    const pFile = path18.join(folder, "plan.md");
+    const rFile = path18.join(folder, "report.md");
+    const read = (f) => fs15.existsSync(f) ? fs15.readFileSync(f, "utf8") : null;
     for (const e of readInbox(this.status, key)) {
       if (wt !== null && wp.kind === "committed" && git(["status", "--porcelain", "--", qFile, pFile], wt, false)) {
         r.waited = true;
@@ -10075,7 +10187,7 @@ var Answers = class {
           writeInbox(this.status, key, { ...e, refused: why2 });
         } catch {
         }
-        this.journal.log(key, `the board's answer to ${e.id} was not recorded: ${why2}`);
+        this.journal.log(key, `the answer to ${e.id} was not recorded: ${why2}`);
         continue;
       }
       const done = recordAnswer(questions, plan, report, e);
@@ -10092,11 +10204,11 @@ var Answers = class {
       } catch (err2) {
         if (!(err2 instanceof GateRefused)) throw err2;
         this.refuse(key, err2.message);
-        this.journal.log(key, `the board's answer to ${e.id} was not recorded: ${err2.message}`);
+        this.journal.log(key, `the answer to ${e.id} was not recorded: ${err2.message}`);
         break;
       }
-      this.journal.note(key, "answer_recorded", { id: e.id, way: e.way, source: "board" });
-      this.journal.log(key, `${e.id} answered on the board; recorded`);
+      this.journal.note(key, "answer_recorded", { id: e.id, way: e.way, source: e.source ?? "board" });
+      this.journal.log(key, `${e.id} answered ${e.source === "cli" ? "with asf answer" : "on the board"}; recorded`);
       removeInbox(this.status, key, e.id);
       r.ids.push(e.id);
       if (done.freed.length || done.newTask) r.freed = true;
@@ -10130,9 +10242,9 @@ import path21 from "node:path";
 
 // src/session.ts
 import { spawn as spawn3, spawnSync as spawnSync4 } from "node:child_process";
-import fs15 from "node:fs";
+import fs16 from "node:fs";
 import os4 from "node:os";
-import path18 from "node:path";
+import path19 from "node:path";
 import { createInterface } from "node:readline";
 var TAIL = 40;
 function claudeArgs(spec, mcpConfig) {
@@ -10177,9 +10289,9 @@ function loginProblem(claudeBin2, env) {
 var STOP_GRACE_MS = 1e4;
 var DRAIN_MS = 3e3;
 async function* claudeSession(spec, extra = []) {
-  const dir = Object.keys(spec.mcpServers).length ? fs15.mkdtempSync(path18.join(os4.tmpdir(), "asf-mcp-")) : null;
+  const dir = Object.keys(spec.mcpServers).length ? fs16.mkdtempSync(path19.join(os4.tmpdir(), "asf-mcp-")) : null;
   const forget = () => {
-    if (dir !== null) fs15.rmSync(dir, { recursive: true, force: true });
+    if (dir !== null) fs16.rmSync(dir, { recursive: true, force: true });
   };
   let timer;
   let drain;
@@ -10189,8 +10301,8 @@ async function* claudeSession(spec, extra = []) {
   let kill = () => {
   };
   try {
-    const config = dir === null ? null : path18.join(dir, "mcp.json");
-    if (config !== null) fs15.writeFileSync(config, JSON.stringify({ mcpServers: spec.mcpServers }), { mode: 384 });
+    const config = dir === null ? null : path19.join(dir, "mcp.json");
+    if (config !== null) fs16.writeFileSync(config, JSON.stringify({ mcpServers: spec.mcpServers }), { mode: 384 });
     if (spec.abort.signal.aborted) return;
     const child = spawn3(
       spec.claudeBin,
@@ -10264,7 +10376,7 @@ function activityLine(block, cwd) {
     let detail = "";
     if (["Edit", "Write", "Read", "NotebookEdit"].includes(block.name)) {
       const file = arg("file_path");
-      const rel2 = file && path18.isAbsolute(file) ? path18.relative(cwd, file) : file;
+      const rel2 = file && path19.isAbsolute(file) ? path19.relative(cwd, file) : file;
       detail = rel2.startsWith("..") ? file : rel2;
     } else if (block.name === "Bash") detail = arg("command");
     else if (block.name === "Grep" || block.name === "Glob") detail = arg("pattern");
@@ -10372,61 +10484,6 @@ function sessionUsage(result) {
 
 // src/runner/final-gates.ts
 import fs17 from "node:fs";
-
-// src/runner/locks.ts
-import fs16 from "node:fs";
-import path19 from "node:path";
-function pidFile(main2, key) {
-  return path19.join(path19.resolve(main2, git(["rev-parse", "--git-common-dir"], main2)), `asf-run-${key}.pid`);
-}
-function leftByRunner(wt) {
-  return path19.join(git(["rev-parse", "--absolute-git-dir"], wt), "asf-cut");
-}
-var WRITING_MS = 5e3;
-function pidText(file) {
-  try {
-    return fs16.readFileSync(file, "utf8").trim();
-  } catch {
-    return null;
-  }
-}
-function alive(file, text) {
-  if (text === "") return Date.now() - (fs16.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) < WRITING_MS;
-  return text !== null && /^\d+$/.test(text) && processAlive(parseInt(text, 10));
-}
-function pidAlive(file) {
-  return alive(file, pidText(file));
-}
-function create(file) {
-  try {
-    fs16.writeFileSync(file, String(process.pid), { flag: "wx" });
-    return true;
-  } catch (e) {
-    if (e.code !== "EEXIST") throw e;
-    return false;
-  }
-}
-function lockPid(file) {
-  if (create(file)) return true;
-  if (pidAlive(file)) return false;
-  const takeover = `${file}.takeover`;
-  if (!create(takeover)) {
-    if (pidAlive(takeover)) return false;
-    fs16.rmSync(takeover, { force: true });
-    if (!create(takeover)) return false;
-  }
-  try {
-    const text = pidText(file);
-    if (text === null) return create(file);
-    if (alive(file, text)) return false;
-    const mine = `${file}.${process.pid}`;
-    fs16.writeFileSync(mine, String(process.pid));
-    fs16.renameSync(mine, file);
-    return true;
-  } finally {
-    fs16.rmSync(takeover, { force: true });
-  }
-}
 
 // src/runner/prompts.ts
 var PROMPT = (key) => `Continue work ${key} with the asf:pickup skill. This session is unattended: nobody will answer questions, so follow the unattended rules.`;
@@ -13295,29 +13352,13 @@ async function startBoard(opts) {
   function checkAnswer(ctx, a, others) {
     const item = ctx.state.unsettled.find((q) => q.id === a.id);
     if (item === void 0) return `${a.id} is not open in ${ctx.state.key}`;
-    if (!Object.hasOwn(VERDICTS, item.kind) || !VERDICTS[item.kind].includes(a.verdict)) {
-      return `${a.id} is a ${item.kind}; it cannot be ${a.verdict}`;
-    }
-    const trimmed = a.text.trim();
-    if (!trimmed && a.verdict !== "confirmed") return `${a.verdict} needs the answer in words`;
-    if (a.verdict === "overturned" && ctx.small && ctx.state.total + others >= 3) {
-      return "changing it grows a small plan past 3 tasks, which needs your approval: answer it in Claude Code with asf:answer";
-    }
+    const why2 = answerProblem(item, a, { size: ctx.small ? "small" : "normal", total: ctx.state.total }, others);
+    if (why2) return why2;
     if (a.way !== "record" && a.way !== "apply") return `the board sends answers to be recorded or applied, not ${a.way}`;
-    return { item, text: trimmed, way: a.way };
+    return { item, text: a.text.trim(), way: a.way };
   }
   function writeAnswer(ctx, key, ok, verdict, now) {
-    const name = git(["config", "user.name"], ctx.kp.repo, false).replace(/\s+/g, " ").trim() || "owner";
-    writeInbox(ctx.runs, key, {
-      id: ok.item.id,
-      verdict,
-      text: ok.text,
-      name,
-      date: isoLocal(now).slice(0, 10),
-      kind: ok.item.kind,
-      way: ok.way,
-      sent: isoLocal(now)
-    });
+    sendAnswer(ctx.kp.repo, ctx.runs, key, ok.item, { id: ok.item.id, verdict, text: ok.text }, ok.way, now);
   }
   function takeAnswer(project2, key, text) {
     let body;
@@ -14135,7 +14176,7 @@ function applyTidy(p, actions, only, say = stdout) {
 }
 
 // src/version.ts
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 
 // src/cli.ts
 var KEY = /^[A-Za-z0-9][\w.-]*$/;
@@ -14386,6 +14427,22 @@ The rest of the brief is for building: read the work files as usual.`);
 function keyShown(p, key, repo) {
   return p.repos.length && repo ? `${key} (${repo})` : key;
 }
+function cmdAnswer(_v, [key, id, text = ""]) {
+  if (!KEY.test(key)) {
+    err(`asf: ${key} is not a work key`);
+    err(`usage: ${COMMANDS.answer.usage}`);
+    return 2;
+  }
+  const p = project();
+  if (p === null) return 1;
+  const r = answerRun(p, key, id, text, /* @__PURE__ */ new Date());
+  if (typeof r === "object") {
+    err(`asf: ${r.why}`);
+    return 1;
+  }
+  out(r === "sent" ? `${key} ${id}: sent to the run, which records it before its next session` : `${key} ${id}: no run is building ${key}; nothing was sent`);
+  return r === "sent" ? 0 : 3;
+}
 function cmdQuestions(v) {
   const p = project();
   if (p === null) return 1;
@@ -14400,6 +14457,7 @@ function cmdQuestions(v) {
       touches: i.question.touches,
       location: i.location,
       checked_out: i.checkedOut,
+      running: i.key !== "specs" && isRunning(p, i.key),
       repo: i.repo,
       options: i.question.options,
       from: i.question.from
@@ -14746,6 +14804,7 @@ var COMMANDS = {
     positionals: [0, 0],
     run: cmdQuestions
   },
+  answer: { usage: "asf answer <KEY> <Qn> [<text>]", positionals: [2, 3], run: cmdAnswer },
   route: {
     usage: "asf route <KEY> [--follow-up] [--since <commit>] | asf route --risk low|medium|high [--surfaces a,b] [--since <commit>]",
     options: { "follow-up": { type: "boolean" }, since: { type: "string" }, risk: { type: "string" }, surfaces: { type: "string" } },

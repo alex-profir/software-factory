@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { answerRun, isRunning } from './answer.ts';
 import { hook } from './budget.ts';
 import { findRefs, runCheck } from './check.ts';
 import { BoardFileError, addProject, readProjects, removeProject } from './board/projects.ts';
@@ -302,6 +303,25 @@ function keyShown(p: Project, key: string, repo: string | null): string {
   return p.repos.length && repo ? `${key} (${repo})` : key;
 }
 
+/** 0: sent to the run; 3: no run is building the key, so the answer is written where the work lives. */
+function cmdAnswer(_v: Values, [key, id, text = '']: string[]): number {
+  if (!KEY.test(key)) {
+    err(`asf: ${key} is not a work key`);
+    err(`usage: ${COMMANDS.answer.usage}`);
+    return 2;
+  }
+  const p = project();
+  if (p === null) return 1;
+  const r = answerRun(p, key, id, text, new Date());
+  if (typeof r === 'object') {
+    err(`asf: ${r.why}`);
+    return 1;
+  }
+  out(r === 'sent' ? `${key} ${id}: sent to the run, which records it before its next session`
+    : `${key} ${id}: no run is building ${key}; nothing was sent`);
+  return r === 'sent' ? 0 : 3;
+}
+
 function cmdQuestions(v: Values): number {
   const p = project();
   if (p === null) return 1;
@@ -309,7 +329,7 @@ function cmdQuestions(v: Values): number {
   if (v.json) {
     out(JSON.stringify(items.map((i) => ({ key: i.key, id: i.question.id, kind: i.question.kind,
       title: i.question.title, blocks: i.question.blocks, touches: i.question.touches, location: i.location,
-      checked_out: i.checkedOut, repo: i.repo, options: i.question.options,
+      checked_out: i.checkedOut, running: i.key !== 'specs' && isRunning(p, i.key), repo: i.repo, options: i.question.options,
       from: i.question.from })), null, 2));
     return 0;
   }
@@ -632,6 +652,7 @@ const COMMANDS: Record<string, Command> = {
   work: { usage: 'asf work [--json]', options: { json: { type: 'boolean' } }, positionals: [0, 0], run: cmdWork },
   questions: { usage: 'asf questions [--json]', options: { json: { type: 'boolean' } }, positionals: [0, 0],
     run: cmdQuestions },
+  answer: { usage: 'asf answer <KEY> <Qn> [<text>]', positionals: [2, 3], run: cmdAnswer },
   route: { usage: 'asf route <KEY> [--follow-up] [--since <commit>] | asf route --risk low|medium|high [--surfaces a,b] '
     + '[--since <commit>]',
     options: { 'follow-up': { type: 'boolean' }, since: { type: 'string' }, risk: { type: 'string' }, surfaces: { type: 'string' } }, positionals: [0, 1],

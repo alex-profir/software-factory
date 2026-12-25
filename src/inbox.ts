@@ -1,5 +1,5 @@
-/** The board's answers waiting for the runner: one JSON file per item in `<runs>/<key>.inbox/<Qn>.json`.
- * The board writes and withdraws them; the runner records and removes them, or marks them `refused`. */
+/** The owner's answers waiting for the runner: one JSON file per item in `<runs>/<key>.inbox/<Qn>.json`.
+ * The board and `asf answer` write them, and the board withdraws them; the runner records and removes them, or marks them `refused`. */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Answer } from './record.ts';
@@ -9,6 +9,8 @@ export interface InboxEntry extends Answer {
   way: 'record' | 'apply';
   /** ISO time the board sent it */
   sent: string;
+  /** sent with `asf answer`; absent: from the board */
+  source?: 'cli';
   /** why a run could not take it */
   refused?: string;
 }

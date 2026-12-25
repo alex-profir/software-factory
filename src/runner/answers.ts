@@ -133,7 +133,7 @@ export class Answers {
         try {
           writeInbox(this.status, key, { ...e, refused: why });
         } catch { /* the answer stays either way */ }
-        this.journal.log(key, `the board's answer to ${e.id} was not recorded: ${why}`);
+        this.journal.log(key, `the answer to ${e.id} was not recorded: ${why}`);
         continue;
       }
       const done = recordAnswer(questions, plan, report, e);
@@ -150,11 +150,11 @@ export class Answers {
       } catch (err) {
         if (!(err instanceof GateRefused)) throw err;
         this.refuse(key, err.message);
-        this.journal.log(key, `the board's answer to ${e.id} was not recorded: ${err.message}`);
+        this.journal.log(key, `the answer to ${e.id} was not recorded: ${err.message}`);
         break;
       }
-      this.journal.note(key, 'answer_recorded', { id: e.id, way: e.way, source: 'board' });
-      this.journal.log(key, `${e.id} answered on the board; recorded`);
+      this.journal.note(key, 'answer_recorded', { id: e.id, way: e.way, source: e.source ?? 'board' });
+      this.journal.log(key, `${e.id} answered ${e.source === 'cli' ? 'with asf answer' : 'on the board'}; recorded`);
       removeInbox(this.status, key, e.id);
       r.ids.push(e.id);
       if (done.freed.length || done.newTask) r.freed = true;

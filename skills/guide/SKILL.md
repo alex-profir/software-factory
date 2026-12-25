@@ -35,7 +35,7 @@ Three ways to drive it: interactive (the owner runs steps 1 to 7 in a session), 
 | `asf:start-ticket` | take a ticket, pasted text or requirement IDs from draft to open PR |
 | `asf:pickup` | continue a piece of work in a fresh session |
 | `asf:dispatch` | build approved work unattended, in the background or overnight |
-| `asf:answer` | walk every open question and unconfirmed assumption until none is left |
+| `asf:answer` | walk every open question and unconfirmed assumption until none is left, also while the work is being built; then push and start what the answers freed |
 | `asf:sync` | compare every area's spec (or the one named) with the code and bring them back in line; meant for a daily run |
 | `asf:tidy` | clean up merged work: reduce work folders to reports, remove worktrees and branches |
 | `asf:ref` | show a requirement's definition and everything that cites it |

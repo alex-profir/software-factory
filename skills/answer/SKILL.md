@@ -1,6 +1,6 @@
 ---
 name: answer
-description: Use when the user wants to clear the asf question queue ("answer the open questions", "what's blocked?", "confirm the assumptions", "clear the pile", "what did the unattended session park?"). Walks every open question and unconfirmed assumption, in every worktree and branch, up to four at a time, and writes each answer into the spec or the plan, releasing the tasks it blocked. Also the rules for writing an answer that asf:pickup and asf:start-ticket follow.
+description: Use when the user wants to clear the asf question queue ("answer the open questions", "what's blocked?", "confirm the assumptions", "clear the pile", "what did the unattended session park?"). Walks every open question and unconfirmed assumption, in every worktree and branch, up to four at a time, and writes each answer into the spec or the plan, then pushes and starts the work it freed. Also the rules for writing an answer that asf:pickup and asf:start-ticket follow.
 ---
 
 # answer
@@ -9,13 +9,13 @@ Walk every open question and unconfirmed assumption until none is left. Nothing 
 
 - `asf` is the plugin's command. If `command -v asf` finds nothing, use `node "<this skill's base directory>/../guide/scripts/asf.mjs"` in its place.
 - Paths: run `asf where --json` once at the start. `<work>` and `<specs>` below are its `work` and `specs` folders (`specs` is `null` when specs are off); `store` says whether the project keeps its files in the repo (`committed`) or outside it (`private`).
-- Shared files are in `<this skill's base directory>/../guide/references/`: `formats.md` (questions and plan grammar), `rules.md` (*Asking*, *Upkeep changes*, *Specs off*, *Private projects*), `providers/` (to create a ticket).
+- Shared files are in `<this skill's base directory>/../guide/references/`: `formats.md` (questions and plan grammar), `rules.md` (*Asking*, *Upkeep changes*, *Keep going*, *Specs off*, *Private projects*), `providers/` (to create a ticket).
 - Needs the owner. With `ASF_UNATTENDED=1` (`echo "$ASF_UNATTENDED"`) or an unattended prompt, change nothing and say so, except applying recorded answers (*Recorded answers*).
 - Commits use `{key}: answer <Qn>`, one per answer, only the files you changed (`git add <paths>`, never `-A`).
 
 ## 1. Gather
 
-- Run `asf questions --json`. Each entry is flat: `key` (a work key, or `specs` for `<specs>/_questions.md`), `id`, `kind`, `title` (the first line of the item only), `touches`, `blocks`, `from`, `options` (`label`, `explanation`, `recommended`; empty for an item with none), `location`, `checked_out`. Every entry is open. The order is the order to walk. The rest of the item's text and the blocked tasks' text are in the key's `questions.md` and `plan.md`: `asf where <key>` gives the folder, run in the checkout `location` names (from the project itself when it is private), and for `specs` `<specs>/_questions.md` in `location`. For merged work, first bring the base up to date (steps 1 and 2 of *Upkeep changes*), then read them from it (`git show <git.base>:<path>`).
+- Run `asf questions --json`. Each entry is flat: `key` (a work key, or `specs` for `<specs>/_questions.md`), `id`, `kind`, `title` (the first line of the item only), `touches`, `blocks`, `from`, `options` (`label`, `explanation`, `recommended`; empty for an item with none), `location`, `checked_out`, `running` (a run is building the key now). Every entry is open. The order is the order to walk. The rest of the item's text and the blocked tasks' text are in the key's `questions.md` and `plan.md`: `asf where <key>` gives the folder, run in the checkout `location` names (from the project itself when it is private), and for `specs` `<specs>/_questions.md` in `location`. For merged work, first bring the base up to date (steps 1 and 2 of *Upkeep changes*), then read them from it (`git show <git.base>:<path>`).
 - Also run `asf work --json` for each work's `status`, `branch`, `open`, `blocked`.
 - Print one line: `<n> open · <m> assumptions to confirm` (`n` counts `question`, `m` counts `assumption`). None of either: say so and stop.
 - Where each item is written, in a private project (`store` is `private`): in the home, in place, whatever the work's state. There are no copies on branches, no worktrees to add, no `chore/` or upkeep branch, and no dirty-checkout check, since the home is not the repo. Each answer is saved as it is given, `asf save -m "<key>: answer <Qn>"` (`specs: answer <Qn>` for `specs` items), and step 3 does not apply. A "whole work moves" or specs-off move is written and saved in the home the same way (*Private projects* in `rules.md`).
@@ -23,12 +23,13 @@ Walk every open question and unconfirmed assumption until none is left. Nothing 
   - **Not merged:** a work whose PR is not merged (see *Merged* below), at its `location`. A `location` of `branch:<name>` is not a path. If `checked_out` is false, add a worktree before showing the item, then read and write there: `git worktree add <loop.worktrees>/<key> <branch>`, where `loop.worktrees` is `asf config get loop.worktrees` with `{repo}` set to the repo folder's name (a relative path is relative to the repo root). Commit there and leave the worktree for `asf:dispatch` and `asf:tidy`.
   - **`specs`, on an unmerged `chore/` branch** (`location` is `branch:chore/…`, or a checkout whose `git -C <location> branch --show-current` is one, and its PR is not merged): there. Add a commit on that branch; pushed, it joins that upkeep PR.
   - **Merged, or any other `specs` item:** an upkeep change on the base branch, in the current checkout (below).
+- **Being built now** (`running` is true): never write in its checkout, its session is working there. Ask its items like any other, and send each answer with `asf answer <key> <Qn> "<text>"` (no text for an assumption that is kept). The run records it before its next session and goes on with what it frees; the skill applies nothing for it and commits nothing. Exit 3: the run has ended, so write the answer as for work no run holds. Exit 1: tell the owner the reason. An answer that moves work elsewhere, or that the command refuses, waits for the run to end: say so and leave the item open.
 - *Merged:* the plan's status is `done` or `partial` and its PR is merged (ask `providers/git-<git.provider>.md`; with `git.provider: none`, `git branch --merged <git.base>` lists its branch).
-- Before asking anything, run `git -C <location> status --porcelain --untracked-files=no` for each checked-out `location` you would write to, and `git status --porcelain --untracked-files=no` in the current checkout if any item needs an upkeep change (step 1 of *Upkeep changes*) or a switch to a `chore/` branch. Anything printed: skip that work's items (or all upkeep items), say why in one line (commit or stash there first), and continue with the rest. Never write to a dirty checkout.
+- Before asking anything, run `git -C <location> status --porcelain --untracked-files=no` for each checked-out `location` you would write to (never one that is `running`), and `git status --porcelain --untracked-files=no` in the current checkout if any item needs an upkeep change (step 1 of *Upkeep changes*) or a switch to a `chore/` branch. Anything printed: skip that work's items (or all upkeep items), say why in one line (commit or stash there first), and continue with the rest. Never write to a dirty checkout.
 
 ## 2. Walk
 
-By *Asking*, in groups of up to 4 items, one `AskUserQuestion` call per group, in the order of step 1. Each item is one question:
+An answer the request already gives ("Q1 of GH-12: refuse it") is applied without asking, first. The rest by *Asking*, in groups of up to 4 items, one `AskUserQuestion` call per group, in the order of step 1. Each item is one question:
 
 - `header`: the position and key, for example `2/7 GH-12`, at most 12 characters (truncate the key).
 - `question`: the item's text (its `title` is the first line only: read the rest in the file), the IDs it `touches:`, and what it blocks (task numbers and their text).
@@ -73,15 +74,16 @@ The owner can answer an open question or assumption of unmerged work on the boar
 
 ## 3. Land
 
-- **Not merged:** after each answer, commit in its checkout: `<key>: answer <Qn>`, only the files changed. Do not push; step 4 lists the branches that carry new commits.
+- **Not merged:** after each answer, commit in its checkout: `<key>: answer <Qn>`, only the files changed. Step 4 pushes them.
 - **`specs` on a `chore/` branch:** commit there (`specs: answer <Qn>`); checked out nowhere, switch to it for the commit and back after. Push it after every group when `git.upkeep` is `pr`.
 - **Upkeep:** follow *Upkeep changes* in `rules.md`. At the first upkeep answer (unless already done in step 1), steps 1 and 2: note the current branch, switch to the base or `chore/asf-answer-<date>` branch as `git.upkeep` says. Write each upkeep answer there with *Writing an answer* and commit it as it is given: same message form; `specs` items: `specs: answer <Qn>`. A later item of a work whose branch was checked out here: switch to that branch, write and commit it, and switch back. Step 4 of *Upkeep changes* (push and PR when `git.upkeep` is `pr`) runs after every group of the walk, so a walk cut short leaves nothing unpushed; only switching back (step 5) waits for the last answer or `stop`. A work's folder is on the base branch once merged.
 - Run `asf check` once more at the end.
 
-## 4. Close
+## 4. Keep going
 
-Say briefly:
+Follow *Keep going* in `rules.md`: push the branches, take settled drafts to approval, start what can be built. When the owner stopped the walk ("Stop here"), still do it for what was answered.
+
+Then say briefly, besides what that section tells:
 
 - What is still open: items skipped, items of works left alone because their checkout was dirty, and why.
-- Which keys are ready: from `asf work --json`, each work with status `approved` or `building` and `open` above zero. `asf:pickup <key>` continues it now; `asf:dispatch <key>` builds it unattended, except work whose plan has a task that sets the gates in the config (`config` in `asf where --json`; built in a session only: the runner fails a run that changes the config). Works whose plan went back to `building` count.
-- Branches with commits not pushed, and any upkeep PR.
+- Any upkeep PR.

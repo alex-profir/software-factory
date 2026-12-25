@@ -13,7 +13,8 @@ import path from 'node:path';
 import { ConfigError } from '../config.ts';
 import { NotSetUp } from '../errors.ts';
 import { git, type PR, prTableAsync, worktrees } from '../git.ts';
-import { type InboxEntry, VERDICTS, readInbox, refuseInbox, removeInbox, writeInbox } from '../inbox.ts';
+import { answerProblem, sendAnswer } from '../answer.ts';
+import { type InboxEntry, readInbox, refuseInbox, removeInbox, writeInbox } from '../inbox.ts';
 import { assetsDir } from '../kit.ts';
 import { gatesEmpty, replaySeconds } from '../runner.ts';
 import { type Changes, readSettings, saveSettings } from '../settings.ts';
@@ -471,25 +472,16 @@ export async function startBoard(opts: BoardOptions): Promise<{ url: string; por
     { item: Question; text: string; way: InboxEntry['way'] } | string {
     const item = ctx.state.unsettled.find((q) => q.id === a.id);
     if (item === undefined) return `${a.id} is not open in ${ctx.state.key}`;
-    if (!Object.hasOwn(VERDICTS, item.kind) || !VERDICTS[item.kind].includes(a.verdict)) {
-      return `${a.id} is a ${item.kind}; it cannot be ${a.verdict}`;
-    }
-    const trimmed = a.text.trim();
-    if (!trimmed && a.verdict !== 'confirmed') return `${a.verdict} needs the answer in words`;
-    if (a.verdict === 'overturned' && ctx.small && ctx.state.total + others >= 3) { // the new task would grow it past 3
-      return 'changing it grows a small plan past 3 tasks, which needs your approval: answer it in Claude Code '
-        + 'with asf:answer';
-    }
+    const why = answerProblem(item, a, { size: ctx.small ? 'small' : 'normal', total: ctx.state.total }, others);
+    if (why) return why;
     if (a.way !== 'record' && a.way !== 'apply') return `the board sends answers to be recorded or applied, not ${a.way}`;
-    return { item, text: trimmed, way: a.way };
+    return { item, text: a.text.trim(), way: a.way };
   }
 
   /** Writes an answer the checks passed, replacing an earlier one to the same item. */
   function writeAnswer(ctx: { kp: Project; main: string; runs: string }, key: string,
     ok: { item: Question; text: string; way: InboxEntry['way'] }, verdict: string, now: Date): void {
-    const name = git(['config', 'user.name'], ctx.kp.repo, false).replace(/\s+/g, ' ').trim() || 'owner';
-    writeInbox(ctx.runs, key, { id: ok.item.id, verdict: verdict as InboxEntry['verdict'], text: ok.text, name,
-      date: isoLocal(now).slice(0, 10), kind: ok.item.kind as InboxEntry['kind'], way: ok.way, sent: isoLocal(now) });
+    sendAnswer(ctx.kp.repo, ctx.runs, key, ok.item, { id: ok.item.id, verdict, text: ok.text }, ok.way, now);
   }
 
   /** The owner's answer to one open item: written to the inbox, replacing an earlier one, and a run started for it. */

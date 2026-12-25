@@ -114,6 +114,19 @@ These apply when the environment has `ASF_UNATTENDED=1` (check with `echo "$ASF_
 4. `pr`: push and open one PR with the git recipe; one PR per run of the skill. `direct`: pushing is left to the owner.
 5. Switch back to the branch noted in step 1.
 
+## Keep going
+
+`asf:answer`, `asf:clarify` and `asf:start-ticket` end by taking the next step, not by naming it for the owner to type. Nothing here is asked first. A plan is still never built without its approval. Unattended (`ASF_UNATTENDED=1`), skip this section: the runner decides what runs.
+
+The owner's request can hold it back: "just record it", "don't start", "leave it for tonight" or the like. Then neither push nor start; end by naming what waits and the skill that continues it.
+
+1. **Push** each work branch this session committed to, when `git.provider` is not `none`: `git push -u origin <branch>`, by name, whatever is checked out. Never force. A push that fails is told with its reason, and the rest goes on.
+2. **Approve:** a `draft` this session worked on, with no `question` open and no task `BLOCKED`, goes to its approval screen now (step 4 of `asf:start-ticket`).
+3. **Start** the unattended runner, by the steps of `asf:dispatch`, with every key that has an `approved:` line, a task open and not blocked, and is either `approved`, or `building` or `parked` with a task that an answer of this session freed (a plan stays `parked` while another question still blocks a task). Leave out a key a run is building already (`running` in `asf questions --json`, or refused because another run holds it): that run goes on with the answer by itself, so say so. Any other `building` key may be in someone's hands in another session: name it, never start it. Free this checkout (step 2 of `asf:dispatch`) only for a key this session worked on. No such key: start nothing.
+4. **A key only a session can build** (a task of its plan sets the project's gates, or the command-line login has expired): when it is the only key to start, continue it in this session with `asf:pickup <key>`; else start the others and name it with the reason. A key the runner refuses for any other reason (uncommitted changes in its worktree, say) is only named, with the reason: never build it here instead.
+
+Then tell the owner in a few lines: what was pushed, the keys started and their log, and what still waits for them and why. `loop.max_sessions`, `loop.max_usd_per_run` and `loop.stop_at` hold as in any run.
+
 ## Specs off
 
 These apply when `specs` is `null` in `asf where --json` (the config has `specs.enabled: false`; plain `asf where` prints `specs: off`). Everything above holds, except:

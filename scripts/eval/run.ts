@@ -15,16 +15,17 @@ import { parsePlan } from '../../src/work.ts';
 import { claudeBin, cleanEnv, trialPath, trialVoid } from './clean.ts';
 import { type PlanMark, type RunnerSession, type Stamped, type TrialRecord, digestSession, falseAlarms, phaseBreakdown,
   readReviews, scoreLine, summaryMarkdown, trialsMarkdown } from './digest.ts';
-import { END_STATUS, EVAL, type Stage, hiddenRun, planStatus, prepareTrial } from './trial.ts';
+import { END_STATUS, EVAL, type Stage, hasStage, hiddenRun, planStatus, prepareTrial } from './trial.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const EVALS = path.join(ROOT, '.evals');
 const SESSION = path.join(HERE, 'session.ts');
+const ASK = path.join(HERE, 'ask.ts');
 const GH = path.join(ROOT, 'scripts', 'replay', 'gh.mjs');
 export const RUN_USAGE = 'pnpm eval run <stage> [--key <key>|all] [--runs <n>] [--candidate <path>] [--label <name>] '
   + '[--model <id>] [--wait] [--timeout-min <n>] [--base <ref>]';
-const STAGES: Stage[] = ['build', 'review', 'e2e'];
+const STAGES: Stage[] = ['build', 'review', 'e2e', 'answer'];
 /** How often a running trial is checked. */
 const POLL_MS = 2000;
 /** How long the runner has, after SIGTERM, to stop its session (which sends its result once interrupted) and
@@ -149,6 +150,8 @@ function options(args: string[]): RunOpts | string {
   const known = fixtureKeys();
   const key = String(v.key ?? 'list-units');
   if (key !== 'all' && !known.includes(key)) return `unknown key ${key}; the keys are ${known.join(', ')} or all`;
+  const keys = (key === 'all' ? known : [key]).filter((k) => hasStage(stage as Stage, k));
+  if (!keys.length) return `${key} has no start state for the stage ${stage}`;
   const runs = Number(v.runs ?? 3);
   if (!(Number.isInteger(runs) && runs >= 1)) return `--runs must be a whole number from 1 (got ${v.runs})`;
   const minutes = Number(v['timeout-min'] ?? 90);
@@ -158,7 +161,7 @@ function options(args: string[]): RunOpts | string {
   let label = typeof v.label === 'string' ? v.label : git(candidate, ['rev-parse', '--abbrev-ref', 'HEAD']).out.trim();
   label = label.replaceAll('/', '-');
   if (!/^[\w.-]+$/.test(label)) return `--label must be letters, digits, '.', '_' or '-' (got ${label || 'nothing'})`;
-  return { stage: stage as Stage, keys: key === 'all' ? known : [key], runs, candidate, label,
+  return { stage: stage as Stage, keys, runs, candidate, label,
     model: typeof v.model === 'string' ? v.model : null, wait: Boolean(v.wait), timeoutMs: minutes * 60_000,
     base: typeof v.base === 'string' ? v.base : 'main' };
 }
@@ -284,6 +287,16 @@ function stagePlugin(candidate: string, to: string): void {
   }
 }
 
+/** Makes the staged plugin's own `asf` start its runs as recorded trial runs. In the `answer` stage a session starts the
+ * runner itself, and session.ts keeps the ASF_EVAL variables from every session, so they come back here. */
+function recordRuns(plugin: string, vars: Record<string, string>): void {
+  const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+  const exports = Object.entries(vars).map(([k, v]) => `export ${k}=${quoted(v)}`).join('; ');
+  const cli = path.join(plugin, 'skills', 'guide', 'scripts', 'asf.mjs');
+  fs.writeFileSync(path.join(plugin, 'bin', 'asf'),
+    `#!/bin/sh\nif [ "$1" = run ]; then ${exports}; fi\nexec node ${quoted(cli)} "$@"\n`, { mode: 0o755 });
+}
+
 /** Each review-<n>.md in `work` with its round. */
 function reviewFiles(work: string): { round: number; text: string }[] {
   if (!fs.existsSync(work)) return [];
@@ -326,20 +339,23 @@ async function trial(ctx: Ctx, key: string, n: number): Promise<{ record: TrialR
     stagePlugin(o.candidate, plugin);
     const env = cleanEnv(process.env);
     for (const name of Object.keys(env)) if (/^ASF_(REPLAY|EVAL)/.test(name)) delete env[name];
+    const judge = { ASF_EVAL: SESSION, ASF_EVAL_CANDIDATE: o.candidate, ASF_EVAL_PLUGIN: plugin, ASF_EVAL_RECORD: dir,
+      ...(o.model ? { ASF_EVAL_MODEL: o.model } : {}) };
+    if (o.stage === 'answer') recordRuns(plugin, judge);
     Object.assign(env, {
       ASF_HOME: path.join(scratch, 'home'),
       PATH: trialPath(path.join(scratch, 'bin'), path.join(plugin, 'bin'), process.env.PATH ?? ''),
       ASF_REPLAY_HOST: path.join(scratch, 'host.json'),
-      ASF_EVAL: SESSION, ASF_EVAL_CANDIDATE: o.candidate, ASF_EVAL_PLUGIN: plugin, ASF_EVAL_RECORD: dir,
       ASF_CLAUDE_BIN: ctx.bin,
-      ...(o.model ? { ASF_EVAL_MODEL: o.model } : {}),
+      ...judge,
     });
     const runs = runsDir(findProject(repo, env), repo);
     const logFile = path.join(dir, 'runs', `${key}.log`);
     const log = fs.openSync(logFile, 'a');
     const started = Date.now();
     try {
-      child = spawn(process.execPath, [path.join(o.candidate, 'src', 'cli.ts'), 'run', key], { cwd: repo, env,
+      const command = o.stage === 'answer' ? [ASK, key] : [path.join(o.candidate, 'src', 'cli.ts'), 'run', key];
+      child = spawn(process.execPath, command, { cwd: repo, env,
         detached: true, stdio: ['ignore', log, log] });
     } finally {
       fs.closeSync(log);
@@ -400,6 +416,7 @@ async function trial(ctx: Ctx, key: string, n: number): Promise<{ record: TrialR
     for (const f of [`${key}.jsonl`, `${key}.activity`]) copyIfThere(path.join(runs, f), path.join(dir, 'runs', f));
     const runner: RunnerSession[] = events.filter((e) => e.kind === 'session_end').map((e) => ({ n: Number(e.n),
       end: String(e.end), minutes: Number(e.minutes) || 0, costUsd: typeof e.cost_usd === 'number' ? e.cost_usd : null }));
+    if (o.stage === 'answer') runner.unshift({ n: 0, end: 'owner', minutes: 0, costUsd: null }); // the owner's session, which no runner recorded
 
     const lines = readMessages(dir);
     const sessions = lines.map(digestSession);
