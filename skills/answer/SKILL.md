@@ -9,7 +9,7 @@ Walk every open question and unconfirmed assumption until none is left. Nothing 
 
 - `asf` is the plugin's command. If `command -v asf` finds nothing, use `node "<this skill's base directory>/../guide/scripts/asf.mjs"` in its place.
 - Paths: run `asf where --json` once at the start. `<work>` and `<specs>` below are its `work` and `specs` folders (`specs` is `null` when specs are off); `store` says whether the project keeps its files in the repo (`committed`) or outside it (`private`).
-- Shared files are in `<this skill's base directory>/../guide/references/`: `formats.md` (questions and plan grammar), `rules.md` (*Asking*, *Upkeep changes*, *Specs off*, *Private projects*), `providers/` (to create a ticket).
+- Shared files are in `<this skill's base directory>/../guide/references/`: `formats.md` (questions and plan grammar), `rules.md` (*Asking*, *Upkeep changes*, *Keep going*, *Specs off*, *Private projects*), `providers/` (to create a ticket).
 - Needs the owner. With `ASF_UNATTENDED=1` (`echo "$ASF_UNATTENDED"`) or an unattended prompt, change nothing and say so, except applying recorded answers (*Recorded answers*).
 - Commits use `{key}: answer <Qn>`, one per answer, only the files you changed (`git add <paths>`, never `-A`).
 
@@ -28,7 +28,7 @@ Walk every open question and unconfirmed assumption until none is left. Nothing 
 
 ## 2. Walk
 
-By *Asking*, in groups of up to 4 items, one `AskUserQuestion` call per group, in the order of step 1. Each item is one question:
+An answer the request already gives ("Q1 of GH-12: refuse it") is applied without asking, first. The rest by *Asking*, in groups of up to 4 items, one `AskUserQuestion` call per group, in the order of step 1. Each item is one question:
 
 - `header`: the position and key, for example `2/7 GH-12`, at most 12 characters (truncate the key).
 - `question`: the item's text (its `title` is the first line only: read the rest in the file), the IDs it `touches:`, and what it blocks (task numbers and their text).
@@ -73,15 +73,16 @@ The owner can answer an open question or assumption of unmerged work on the boar
 
 ## 3. Land
 
-- **Not merged:** after each answer, commit in its checkout: `<key>: answer <Qn>`, only the files changed. Do not push; step 4 lists the branches that carry new commits.
+- **Not merged:** after each answer, commit in its checkout: `<key>: answer <Qn>`, only the files changed. Step 4 pushes them.
 - **`specs` on a `chore/` branch:** commit there (`specs: answer <Qn>`); checked out nowhere, switch to it for the commit and back after. Push it after every group when `git.upkeep` is `pr`.
 - **Upkeep:** follow *Upkeep changes* in `rules.md`. At the first upkeep answer (unless already done in step 1), steps 1 and 2: note the current branch, switch to the base or `chore/asf-answer-<date>` branch as `git.upkeep` says. Write each upkeep answer there with *Writing an answer* and commit it as it is given: same message form; `specs` items: `specs: answer <Qn>`. A later item of a work whose branch was checked out here: switch to that branch, write and commit it, and switch back. Step 4 of *Upkeep changes* (push and PR when `git.upkeep` is `pr`) runs after every group of the walk, so a walk cut short leaves nothing unpushed; only switching back (step 5) waits for the last answer or `stop`. A work's folder is on the base branch once merged.
 - Run `asf check` once more at the end.
 
-## 4. Close
+## 4. Keep going
 
-Say briefly:
+Follow *Keep going* in `rules.md`: push the branches, take settled drafts to approval, start what can be built. When the owner stopped the walk ("Stop here"), still do it for what was answered.
+
+Then say briefly, besides what that section tells:
 
 - What is still open: items skipped, items of works left alone because their checkout was dirty, and why.
-- Which keys are ready: from `asf work --json`, each work with status `approved` or `building` and `open` above zero. `asf:pickup <key>` continues it now; `asf:dispatch <key>` builds it unattended, except work whose plan has a task that sets the gates in the config (`config` in `asf where --json`; built in a session only: the runner fails a run that changes the config). Works whose plan went back to `building` count.
-- Branches with commits not pushed, and any upkeep PR.
+- Any upkeep PR.
