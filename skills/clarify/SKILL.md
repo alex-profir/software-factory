@@ -9,7 +9,7 @@ Find what is unclear in a spec or a plan, and get it settled or queued.
 
 - `asf` is the plugin's command. If `command -v asf` finds nothing, use `node "<this skill's base directory>/../guide/scripts/asf.mjs"` in its place.
 - Paths: run `asf where --json` once at the start. `<work>` and `<specs>` below are its `work` and `specs` folders (`specs` is `null` when specs are off); `store` says whether the project keeps its files in the repo (`committed`) or outside it (`private`).
-- Shared files are in `<this skill's base directory>/../guide/references/`: `formats.md` (grammar, `questions.md` format), `rules.md` (follow *Asking* and *Upkeep changes*; *Specs off*, *Private projects*).
+- Shared files are in `<this skill's base directory>/../guide/references/`: `formats.md` (grammar, `questions.md` format), `rules.md` (follow *Asking*, *Upkeep changes* and *Keep going*; *Specs off*, *Private projects*).
 - Specs off (`specs` is `null` in `asf where --json`): plans only. A spec file, area or requirement ID as the target: say specs are off for this project and stop. For a work key, look for outcomes under `## Done means` instead of requirements, and write answers into `## Done means` and the tasks.
 
 ## 1. Start clean
@@ -51,4 +51,5 @@ Keep the five that would change what gets built. Show each in one or two lines: 
 
 - Run `asf check`; it must print `ok`.
 - If nothing was written, switch back to the starting branch, delete the unused `chore/` branch if you made one, and stop. Otherwise land the change with steps 3 to 5 of *Upkeep changes* (commit only the files you changed; push and open the PR if `git.upkeep` is `pr`; switch back), message for example `Clarify the auth spec`. For the work-branch exception in step 1, commit on that branch only. In a private project, run `asf save -m "<that message>"` instead (for a work key, `<key>: <summary>`).
+- When the answers freed a task of a work key, or settled its draft, follow *Keep going* in `rules.md` for that key.
 - Tell the owner briefly: what was settled, what was queued and where, and that `asf:answer` walks the queue.
