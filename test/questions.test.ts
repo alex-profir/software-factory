@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readInbox } from '../src/inbox.ts';
 import { gather } from '../src/questions.ts';
+import { runsDir } from '../src/status.ts';
 import { findProject } from '../src/store.ts';
-import { commit, git, makeRepo, tmpdir, write } from './helpers.ts';
+import { asf, commit, git, makeRepo, tmpdir, write } from './helpers.ts';
 
 const plan = (key: string, branch: string) =>
   `# ${key} Work\nstatus: building\nsize: normal\nbranch: ${branch}\n\n## Tasks\n- [ ] 1. One\n`;
@@ -81,5 +83,30 @@ describe('questions', () => {
     git(root, 'worktree', 'add', path.join(tmp, 'a-1'), 'feat/A-1');
     fs.rmSync(path.join(tmp, 'a-1'), { recursive: true });
     expect(found().map((i) => [i.key, i.question.id, i.location])).toEqual([['A-1', 'Q1', 'branch:feat/A-1']]);
+  });
+
+  /** A-1 on its branch with the open assumption Q1, held by a run when `running` (this process stands in for it). */
+  function assumed(running: boolean): () => Array<[string, string, string]> {
+    git(root, 'checkout', '-b', 'feat/A-1');
+    write(root, 'work/A-1/plan.md', plan('A-1', 'feat/A-1'));
+    write(root, 'work/A-1/questions.md', item('Q1', 'assumption', 'open'));
+    commit(root, 'Work A-1');
+    git(root, 'checkout', 'main');
+    if (running) fs.writeFileSync(path.join(root, '.git', 'asf-run-A-1.pid'), String(process.pid));
+    return () => readInbox(runsDir(findProject(root), root), 'A-1').map((e) => [e.id, e.verdict, e.text]);
+  }
+
+  it('an answer to work a run is building goes to that run and leaves the work files alone', () => {
+    const waiting = assumed(true);
+    const before = git(root, 'rev-parse', 'feat/A-1');
+    expect(asf(root, ['answer', 'A-1', 'Q1', 'use Markdown']).code).toBe(0);
+    expect(waiting()).toEqual([['Q1', 'overturned', 'use Markdown']]);
+    expect(git(root, 'rev-parse', 'feat/A-1')).toBe(before);
+  });
+
+  it('an answer to work no run is building exits 3 and leaves nothing waiting', () => {
+    const waiting = assumed(false);
+    expect(asf(root, ['answer', 'A-1', 'Q1']).code).toBe(3);
+    expect(waiting()).toEqual([]);
   });
 });
