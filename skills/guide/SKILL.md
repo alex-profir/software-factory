@@ -19,7 +19,7 @@ asf:start-ticket PROJ-123
  5 build task by task; run the `every` gates; hand off at the context budget
  6 reviewers routed by risk and surfaces (asf:inspect); fix what they find; `asf gate` runs the final gates (exit code is the verdict)
  7 write report.md; push; open the PR linked to the ticket; update the ticket
- ── a person merges ──
+ ── a person merges ──   (or `asf merge`, when `gates.merge` is `auto` and the work is safe to merge)
 ```
 
 Three ways to drive it: interactive (the owner runs steps 1 to 7 in a session), resumed (`asf:pickup <key>` in a fresh session), unattended (`asf:dispatch` builds approved work, steps 5 to 7, in the background). The board (`asf board`) shows all work on one page and takes answers to open questions; see *The board* below.
@@ -68,6 +68,7 @@ Run it as `asf <command>` from inside the project: the plugin puts `asf` on the 
 | `work [--json]` | every piece of work, its status and progress, wherever it lives |
 | `questions [--json]` | open questions and unconfirmed assumptions, wherever they live |
 | `gate <KEY> [--status]` | run `gates.final` from the base config (outside the repo: the home's config) and commit the record (`gates.md`, `gates.log`; outside the repo: save it in the home); exit 0 pass, 1 fail, 2 refused; `--status` runs nothing and exits 0 only for a fresh pass |
+| `merge <KEY> [--dry-run]` or `merge --summary` | decide by `gates.merge` whether finished work may be merged without the owner and, under `auto`, merge it; prints the verdict with every reason, exit 0 when it merged or would, 1 when it is left to the owner. `--dry-run` decides whatever the setting and changes nothing; `--summary` lists past verdicts beside what became of each PR. The runner calls it for work that ends `done`, `asf:pickup` at the end of *Finish* |
 | `brief <KEY>` | print what a session reads before it builds a key, in one call: paths, git state, the work files, the cited requirements, the gates and testing rules; at `review` and `ready` only paths and git state |
 | `route <KEY> [--follow-up] [--since <commit>]` or `route --risk R [--surfaces a,b] [--since <commit>]` | print the reviewers (brief, model, effort, preview) from the base config as JSON, plus files holding the diff and the testing rules; `--follow-up` returns the one reviewer of a later round |
 | `tidy [--apply TARGET...]` | what merged work can be cleaned up, and outside the repo what looks abandoned (`abandoned? <key>`); `--apply` removes only the listed targets (use it through `asf:tidy`) |

@@ -49,7 +49,7 @@ You can drive this yourself and resume with `asf:pickup`, or hand approved work 
 2. **Route.** The risk, and what the change touches, decide which reviewers run, and with which model and effort.
 3. **Round 1.** One general reviewer: *fresh-eyes*, or *adversarial* at high risk. The *ui*, *security* and *data* reviewers join when the change touches their area; a small change gets no *ui* reviewer.
 4. **Triage and fix.** Real findings are fixed. The others are dropped, each with a reason on record. The session that fixes may have written the code, so it cannot drop a blocker or a should-fix alone: a fresh reviewer has to agree.
-5. **Round 2, at high risk only.** If round 1 led to fixes, one reviewer checks those fixes.
+5. **Round 2, at high risk, or in a project that lets work [merge by itself](#merging).** If round 1 led to fixes, one reviewer checks those fixes.
 
 Whatever is still open at the end goes in the report.
 
@@ -63,5 +63,33 @@ Whatever is still open at the end goes in the report.
 **Final gates.** `asf gate` runs the project's full checks (`gates.final`). Their exit codes decide, not an agent's opinion. An unattended run uses the list of checks as it was on the base branch when the run began, so an agent cannot swap it. The checks run the branch's own scripts and tests, though, so a weakened test is for the review to catch, and for you. A command that runs longer than `gates.timeout_min` (30 minutes by default) is stopped and counts as failed. If one fails, the problem is fixed and they run again. After a set number of tries (`gates.attempts`), it becomes a question for you. With `gates.final` empty, nothing is checked: the work can still finish, and the gate record says `none`, not `pass`.
 
 **Report and PR.** It writes a report of what was done, what was not and what was assumed, then pushes and opens the PR, linked to the ticket if there is one. The agent does this step, and its instructions are to wait for a gate that passed. The runner checks afterwards: work that ends without a fresh pass is reported as failed, even if its PR is open.
+
+<a id="merging"></a>**The merge.** You merge, unless the project says otherwise in `gates.merge`:
+
+- `person` (the default): nothing is looked at, and you merge.
+- `report`: finished work gets a verdict, *would merge* or *left to the owner* with every reason, and you merge. Use it to see how the check does before you trust it.
+- `auto`: work with a *merge* verdict is merged. The rest is left to you.
+
+The verdict is *merge* only when all of these hold:
+
+- The risk is low or medium. The plan's rating and a new one both count, and the higher wins. The new one comes from a fresh session that can only read, sees the finished diff and is not shown the plan. High-risk work is always yours to merge.
+- The last review round kept no blocker or should-fix, and no code changed after it.
+- The final gates passed on this code, with at least one command run.
+- The PR goes into `git.base`, holds exactly the commit that was checked, has no conflict, and has at least one GitHub check. All of them passed, within 30 minutes.
+- The branch has the newest base. If the base moved, it is brought in, and the gates and GitHub's checks run again, at most twice.
+- The base's own checks are not failing or still running, so one bad merge stops the next.
+- No question or assumption is open.
+- The change touches no CI workflow, no factory config, no migration or SQL file, nothing in `.claude/`, and none of the project's own `gates.owner_paths`.
+
+Whatever cannot be read counts as a reason to leave it to you. The merge names the commit that was checked, so a commit pushed in between stops it. It squashes when the repo allows that, and never bypasses GitHub's rules. The setting counts only as it stands on the base branch, so a change cannot switch it on for itself.
+
+`asf merge <key>` decides on one piece of work, `asf merge <key> --dry-run` tells you the verdict without changing anything, and `asf merge --summary` lists past verdicts beside what became of each PR.
+
+Know these limits before you set `auto`:
+
+- If merging to your base branch deploys, `auto` deploys.
+- The review record is written by the session that ran the review, and the check trusts it. When you drive the work yourself, it also trusts the gate record in the work folder; an unattended run uses the runner's own gate result instead.
+- The gates and GitHub's checks run the branch's own tests, so they prove no more than those tests do. A check that runs only after the merge is seen only by the next piece of work.
+- Where nothing in the repo requires checks, GitHub would merge without them; the factory waits for the ones it can see on the PR.
 
 **After the merge.** `asf:tidy` lists the branches, worktrees and work folders that are no longer needed, and removes them once you agree. `asf:sync`, meant to be run daily, compares the specs with the code and corrects the specs. It never edits code.

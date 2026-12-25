@@ -1,6 +1,6 @@
 # Git host: GitHub
 
-Through `git` and `gh`. If `gh auth status` fails, stop and tell the owner to run `gh auth login`. Never merge: a person merges.
+Through `git` and `gh`. If `gh auth status` fails, stop and tell the owner to run `gh auth login`. Never merge through `gh`: a person merges, or `asf merge <key>` does where the project's `gates.merge` is `auto`.
 
 | Verb | Command |
 |---|---|

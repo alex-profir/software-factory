@@ -1,6 +1,6 @@
 {
   "name": "asf",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Alex's Software Factory: ticket to PR with Claude Code: plans, questions, gates and review, with or without specs, in or out of the repo.",
   "author": {
     "name": "Alex Profir"
