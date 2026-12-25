@@ -9207,7 +9207,7 @@ function answerProblem(item, a, plan, others) {
   }
   return "";
 }
-function sendAnswer(repo, runs, key, item, a, way, now) {
+function sendAnswer(repo, runs, key, item, a, way, now, source2) {
   const name = git(["config", "user.name"], repo, false).replace(/\s+/g, " ").trim() || "owner";
   writeInbox(runs, key, {
     id: a.id,
@@ -9217,11 +9217,17 @@ function sendAnswer(repo, runs, key, item, a, way, now) {
     date: isoLocal(now).slice(0, 10),
     kind: item.kind,
     way,
-    sent: isoLocal(now)
+    sent: isoLocal(now),
+    ...source2 ? { source: source2 } : {}
   });
 }
 function isRunning(p, key) {
-  return pidAlive(pidFile(worktrees(projectForKey(p, key).repo)[0].path, key));
+  try {
+    return pidAlive(pidFile(worktrees(projectForKey(p, key).repo)[0].path, key));
+  } catch (e) {
+    if (e instanceof NotSetUp) return false;
+    throw e;
+  }
 }
 function answerRun(p, key, id, text, now) {
   const item = gather(p).find((i) => i.key === key && i.question.id === id)?.question;
@@ -9237,7 +9243,7 @@ function answerRun(p, key, id, text, now) {
   const why2 = answerProblem(item, a, { size: row.size, total: row.done + row.open + row.blocked }, others);
   if (why2) return { why: why2 };
   prepareRuns(kp, main2);
-  sendAnswer(kp.repo, runs, key, item, a, "record", now);
+  sendAnswer(kp.repo, runs, key, item, a, "record", now, "cli");
   if (isRunning(p, key) || !readInbox(runs, key).some((e) => e.id === id)) return "sent";
   removeInbox(runs, key, id);
   return "no-run";
@@ -10181,7 +10187,7 @@ var Answers = class {
           writeInbox(this.status, key, { ...e, refused: why2 });
         } catch {
         }
-        this.journal.log(key, `the board's answer to ${e.id} was not recorded: ${why2}`);
+        this.journal.log(key, `the answer to ${e.id} was not recorded: ${why2}`);
         continue;
       }
       const done = recordAnswer(questions, plan, report, e);
@@ -10198,11 +10204,11 @@ var Answers = class {
       } catch (err2) {
         if (!(err2 instanceof GateRefused)) throw err2;
         this.refuse(key, err2.message);
-        this.journal.log(key, `the board's answer to ${e.id} was not recorded: ${err2.message}`);
+        this.journal.log(key, `the answer to ${e.id} was not recorded: ${err2.message}`);
         break;
       }
-      this.journal.note(key, "answer_recorded", { id: e.id, way: e.way, source: "board" });
-      this.journal.log(key, `${e.id} answered on the board; recorded`);
+      this.journal.note(key, "answer_recorded", { id: e.id, way: e.way, source: e.source ?? "board" });
+      this.journal.log(key, `${e.id} answered ${e.source === "cli" ? "with asf answer" : "on the board"}; recorded`);
       removeInbox(this.status, key, e.id);
       r.ids.push(e.id);
       if (done.freed.length || done.newTask) r.freed = true;
