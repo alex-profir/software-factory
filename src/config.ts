@@ -60,7 +60,7 @@ export const DEFAULTS: Config = {
   specs: { enabled: true },
   tickets: { provider: 'none', project: '', url: '', recipe: '', transitions: {} },
   git: { provider: 'none', base: 'main', upkeep: 'pr', branch: '{type}/{key}-{slug}', commit: '{key}: {summary}' },
-  gates: { approval: 'normal', every: [], final: [], attempts: 3, timeout_min: 30 },
+  gates: { approval: 'normal', every: [], final: [], attempts: 3, timeout_min: 30, merge: 'person', owner_paths: [] },
   review: { max_rounds: 2, small_diff_lines: 100, rules: '',
     routing: { low: reviewer('haiku'), medium: reviewer('sonnet'), high: reviewer('opus') },
     surfaces: { ui: reviewer('sonnet'), security: reviewer('opus'), data: reviewer('opus') } },
@@ -98,7 +98,7 @@ export function repoConfig(cfg: Config, name: string): Config {
 
 /** What only the team's file sets: how work is judged. In the local file these do nothing, since a session could
  * write that file, which git ignores, to loosen its own gate. */
-const TEAM_ONLY = ['git.base', 'gates.approval', 'gates.every', 'gates.final', 'gates.timeout_min', 'review.rules'];
+const TEAM_ONLY = ['git.base', 'gates.approval', 'gates.every', 'gates.final', 'gates.timeout_min', 'gates.merge', 'gates.owner_paths', 'review.rules'];
 
 /** The TEAM_ONLY keys `local` sets, removed from it. */
 export function dropTeamOnly(local: Config): string[] {
@@ -160,6 +160,7 @@ const CHOICES: Record<string, string[]> = {
   'tickets.provider': ['jira', 'github', 'none', 'custom'],
   'git.provider': ['github', 'none'],
   'gates.approval': ['normal', 'always'],
+  'gates.merge': ['person', 'report', 'auto'],
   'git.upkeep': ['pr', 'direct'],
 };
 

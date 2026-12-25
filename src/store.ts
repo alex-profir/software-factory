@@ -282,6 +282,22 @@ export function baseConfig(p: Project): { cfg: Config; base: string; ref: string
   }
 }
 
+/** The config a merge is decided by: the one at origin's base, which no session can change without a merge, after the
+ * checks `baseConfig` makes. Private: the home's. */
+export function originConfig(p: Project): Config {
+  const { cfg } = baseConfig(p);
+  if (p.kind === 'private') return cfg;
+  const base = String(get(cfg, 'git.base'));
+  try {
+    git(['fetch', '-q', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`], p.repo);
+    return configAt(p, `refs/remotes/origin/${base}`, `origin/${base}`);
+  } catch (e) {
+    if (e instanceof ConfigError) throw new GateRefused(`cannot read the base config: ${e.message}`);
+    if (e instanceof GitError) throw new GateRefused(`cannot fetch ${base}: ${why(e)}`);
+    throw e;
+  }
+}
+
 /** The work's local branch, or null for none. Committed: the branch holding <work>/<key>/plan.md whose
  * `branch:` header is its own name. Private: the plan lives in the home, so the branch is the plan's `branch:`
  * header, when that branch exists here. */
