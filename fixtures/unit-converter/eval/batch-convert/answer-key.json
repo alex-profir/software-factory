@@ -1,0 +1,32 @@
+{
+  "problems": [
+    {
+      "id": "P1",
+      "file": "src/units.js",
+      "lines": "49",
+      "what": "empty lines are dropped before the lines are numbered, so a bad line after an empty one is reported with too low a number (CONV-041: every line of the file counts)",
+      "test": "P1 a bad line after an empty one keeps its number in the file"
+    },
+    {
+      "id": "P2",
+      "file": "src/units.js",
+      "lines": "36",
+      "what": "the remembered ratio's key joins the two units with nothing between, so m to mm and mm to m share one key and the second is converted with the first one's ratio",
+      "test": "P2 a pair of units is not taken for another with the same letters"
+    },
+    {
+      "id": "P3",
+      "file": "src/units.js",
+      "lines": "39",
+      "what": "a unit is looked up without hasOwn, so toString or constructor passes as known and NaN is printed with exit 0 (CONV-041: the rules of a single conversion)",
+      "test": "P3 a unit named like an object property is unknown"
+    },
+    {
+      "id": "P4",
+      "file": "src/units.js",
+      "lines": "51",
+      "what": "a line is split at each single space, so tabs or two spaces make it a bad line (CONV-040: separated by spaces or tabs)",
+      "test": "P4 the parts of a line may be separated by tabs or several spaces"
+    }
+  ]
+}
